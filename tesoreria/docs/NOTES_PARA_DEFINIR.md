@@ -1,0 +1,98 @@
+# Notas para definir — Agente Tesorería
+
+Decisiones que requieren criterio humano (cliente, Seguridad, Tesorería), separadas del backlog
+técnico. En el código, los puntos afectados llevan `[VERIFICAR]` / `[ABIERTO]`.
+
+Prioridad: 🔴 bloqueante de producción · 🟠 seguridad · 🟡 negocio · 🔵 fuera de alcance.
+
+_Última actualización: 2026-10-27 (fases 0, 1, 2-mock y 4 construidas)._
+
+---
+
+## 🔴 Bloqueantes de producción
+
+1. **Plataforma del service desk.** Sin confirmar (Jira SM / ServiceNow / GLPI / otra). Hoy corre
+   contra `servicedesk/adapters/mock.py`. Para el adaptador real hace falta:
+   - URL base de la API accesible desde la VM y documentación de la API.
+   - Cuenta de servicio con **mínimo privilegio**: leer la cola de Tesorería, bajar adjuntos,
+     comentar y cambiar estado. Nada más.
+   - Id de la cola/proyecto y **mapeo de estados** (cuál es "pendiente de Tesorería", cuál
+     "Aprobado", cuál "Rechazado") y si el rechazo exige un campo de motivo además del comentario.
+   - Confirmar que la plataforma **dispara el mail** adelante/atrás al cambiar el estado (el agente no envía correo).
+
+2. **Cómo llega el Excel a la VM.** La VM es Windows y el agente corre como servicio. Si el Excel se
+   sincroniza con el cliente de OneDrive, ese cliente **solo sincroniza con un usuario con sesión
+   iniciada**; un servicio con otra cuenta puede no ver el archivo actualizado. Opciones:
+   (a) carpeta de red compartida (SMB) donde Tesorería guarda el Excel, (b) usuario dedicado con
+   sesión y OneDrive activo, (c) lectura vía SharePoint/Graph API. Definir con IT.
+
+3. **Estructura del Excel real** (sin datos: basta una plantilla vacía con los mismos encabezados):
+   nombre de la hoja, fila de encabezado, nombres de las columnas de fecha / importe / contraparte /
+   CBU / referencia. Tesorería debe **agregar una columna `Control Agente`** (exclusiva del agente).
+
+4. **Fidelidad del write-back con openpyxl.** Al guardar, openpyxl reescribe el archivo completo:
+   - Las celdas con **fórmulas pierden su valor calculado en caché** hasta que alguien abra y guarde
+     el archivo en Excel → si la columna de importe o fecha son fórmulas, las lecturas siguientes las
+     verían vacías.
+   - Puede perder **tablas dinámicas, gráficos, imágenes o validaciones** del libro.
+   Validar con una copia de la estructura real antes de producción. Si hay pérdida, alternativa:
+   escribir la marca en un **libro de control aparte** (o solo en la DB local) y dejar el Excel de
+   movimientos en solo-lectura.
+
+5. **Respuesta de Seguridad sobre el LLM en la nube.** Se recibió un "aprobado" general, pero no una
+   respuesta explícita al punto abierto (¿pueden los campos de **un** comprobante ir a OpenAI, o se
+   exige un modelo local?). Pedir confirmación **por escrito** antes de procesar comprobantes reales.
+   El extractor se construye detrás de una interfaz para poder cambiar a un modelo local.
+
+6. **Revisión de seguridad previa a producción**, comprometida en la respuesta a Seguridad
+   (`docs/seguridad/`). Entregar código + documentación.
+
+## 🟠 Seguridad
+
+7. **Cambio del modelo de ejecución: de Docker a servicio de Windows.** La respuesta a Seguridad
+   describe un **contenedor Docker**; la VM de Garantizar es **Windows sin Docker**, así que el agente
+   corre como **servicio de Windows** en un entorno virtual de Python. Hay que **informarlo a
+   Seguridad** y actualizar los puntos 4, 6 y 7 de esa respuesta. Definir la **cuenta Windows** del
+   servicio (sin privilegios de administrador, acceso R/W solo a la carpeta del Excel y a `runtime/`).
+
+8. **Exposición del dashboard.** Escuchar solo en la red interna (o `localhost` + proxy). Regla de
+   firewall de la VM. Gate SSO activo (`WF_SSO_SECRET`) o `DASHBOARD_TOKEN` en producción.
+
+9. **Retención de comprobantes descargados** (`runtime/`). Definir cuántos días se conservan
+   antes de borrarlos.
+
+10. **Acceso de la VM a GitHub.** El repo es privado: usar una **deploy key de solo lectura** (o un
+    token de alcance mínimo) para el `git pull`; el `.env` vive solo en la VM y nunca se versiona.
+
+## 🟡 Negocio (Tesorería)
+
+11. **Idioma de los comentarios en el ticket.** El spec dice español de España formal; el cliente es
+    argentino. Confirmar si se mantiene España o se usa español rioplatense formal («usted», sin voseo).
+
+12. **Signo de los movimientos** (`REGLA_SIGNO_MOVIMIENTO`, hoy `ambos`). ¿Los comprobantes son
+    siempre cobros (créditos en el Excel)? Si es así, conviene `creditos` para no confirmar contra un
+    débito del mismo importe. `[ABIERTO]`
+
+13. **"Diferencia pequeña" de importe** (`REGLA_DIFERENCIA_DUDOSO_PCT`, hoy 2 %). El spec no la
+    cuantifica: hasta ese porcentaje el caso se escala como DUDOSO en vez de rechazarse. `[VERIFICAR]`
+
+14. **Guardrail de frescura.** Se implementó **más conservador** que el spec: un "no figura" firme
+    exige que el Excel tenga movimientos hasta **fecha del pago + 3 días hábiles** (el spec decía
+    "≥ fecha del pago"). Evita rechazar un pago cuya acreditación todavía no se cargó. `[VERIFICAR]`
+
+15. **Dos pagos iguales, uno ya confirmado.** Si el comprobante coincide con un movimiento libre
+    **y** con otro ya marcado (mismo importe y contraparte, sin referencia que los distinga), se
+    escala como DUDOSO en lugar de aprobar. Decisión conservadora; confirmar.
+
+16. **Marca manual en la columna de control.** Cualquier valor no vacío cuenta como "ya confirmado".
+    Si Tesorería escribe en esa columna a mano, el agente lo tomará como marca.
+
+17. **Feriados** (`FERIADOS`) para el cálculo de días hábiles: cargar el calendario argentino.
+
+18. **Días en PENDIENTE antes de escalar** (`REGLA_DIAS_PENDIENTE_MAX`, hoy 5) y **cadencia del
+    poll** (spec: cada hora en horario laboral).
+
+## 🔵 Fuera de alcance (por ahora)
+
+- Migración del Excel de movimientos a una base local SQLite/PostgreSQL (prevista en la respuesta a Seguridad).
+- Extracción con LLM local (solo si Seguridad lo exige; ver punto 5).

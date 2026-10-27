@@ -1,0 +1,32 @@
+# Secretos
+.env
+*.env
+credentials*.json
+token*.json
+*.pem
+*.key
+
+# Datos de ejecución: comprobantes descargados, DB local, mock
+tesoreria/runtime/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Excel temporales / bloqueos
+~$*
+.*.agente-tmp.*
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Editor / SO
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

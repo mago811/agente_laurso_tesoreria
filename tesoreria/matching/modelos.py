@@ -1,0 +1,56 @@
+"""Modelos del dominio de verificación: movimiento del Excel, comprobante extraído y resultado."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from datetime import date
+from decimal import Decimal
+from enum import Enum
+
+
+class Veredicto(str, Enum):
+    CONFIRMADO = "CONFIRMADO"
+    NO_FIGURA = "NO_FIGURA"
+    YA_CONFIRMADO = "YA_CONFIRMADO"
+    DUDOSO = "DUDOSO"
+    PENDIENTE = "PENDIENTE"
+    ILEGIBLE = "ILEGIBLE"
+
+
+@dataclass(frozen=True)
+class Movimiento:
+    """Una fila del Excel de movimientos. `fila` es el número de fila real en la hoja."""
+
+    fila: int
+    fecha: date
+    importe: Decimal
+    contraparte: str = ""
+    cbu: str = ""
+    referencia: str = ""
+    control: str = ""
+
+    @property
+    def marcado(self) -> bool:
+        return bool(self.control.strip())
+
+
+@dataclass(frozen=True)
+class Comprobante:
+    """Datos extraídos del comprobante. `confianza` va por campo (0..1)."""
+
+    importe: Decimal | None = None
+    fecha: date | None = None
+    referencia: str = ""
+    contraparte: str = ""
+    cbu_cuenta: str = ""
+    banco: str = ""
+    confianza: dict[str, float] = field(default_factory=dict)
+
+
+@dataclass
+class ResultadoMatch:
+    veredicto: Veredicto
+    movimiento: Movimiento | None = None
+    candidatos: list[Movimiento] = field(default_factory=list)
+    confirmado_en_ticket: str | None = None
+    diferencia: Decimal | None = None
+    detalle: str = ""

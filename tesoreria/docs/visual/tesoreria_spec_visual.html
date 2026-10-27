@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agente Tesorería — Spec visual</title>
+<style>
+  :root{
+    --bg:#0F0F14; --panel:#16161D; --panel2:#1b1b24; --border:#2a2a34; --line:#23232b;
+    --txt:#ECECEF; --muted:#8A8A95; --signal:#2348FF; --signal-soft:#2348FF22;
+    --gold:#E9C84B; --green:#46c06b; --red:#f0616d; --amber:#e0a23c; --cyan:#49c5d6; --violet:#9b7bd6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:'Syne',-apple-system,Segoe UI,Arial,sans-serif;font-size:14px;padding:20px 24px 60px}
+  .wrap{max-width:1280px;margin:0 auto}
+  .mono{font-family:'Space Mono',ui-monospace,Consolas,monospace}
+
+  .topbar{display:flex;align-items:center;gap:18px;padding:6px 4px 18px;border-bottom:1px solid var(--line)}
+  .wm{font-weight:800;font-size:20px;letter-spacing:-1px;text-transform:uppercase;line-height:1}
+  .org{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+  .right{margin-left:auto;display:flex;align-items:center;gap:14px;font-family:'Space Mono',monospace;font-size:12px;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--signal);animation:pulse 2.4s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 #2348ff66}70%{box-shadow:0 0 0 7px #2348ff00}100%{box-shadow:0 0 0 0 #2348ff00}}
+
+  h1.title{font-size:26px;margin:22px 0 2px;letter-spacing:-.5px}
+  .sub{color:var(--muted);font-family:'Space Mono',monospace;font-size:12.5px;margin-bottom:6px}
+  .tag{display:inline-block;font-family:'Space Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:1px;
+    padding:3px 9px;border-radius:6px;border:1px solid var(--signal);color:var(--signal);background:var(--signal-soft);margin-top:8px}
+
+  h2.sec{font-family:'Space Mono',monospace;font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);
+    margin:38px 0 16px;font-weight:700;display:flex;align-items:center;gap:10px}
+  h2.sec::before{content:"";width:14px;height:2px;background:var(--signal);display:inline-block}
+
+  .layers{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+  @media(max-width:980px){.layers{grid-template-columns:repeat(2,1fr)}}
+  .card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:15px}
+  .card .h{font-family:'Space Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin-bottom:10px}
+  .card .b{font-size:13px;line-height:1.55}
+  .card .b b{color:var(--txt)} .card .b span{color:var(--muted)}
+  .card.local{border-color:var(--signal)}
+  .chip{display:inline-block;font-family:'Space Mono',monospace;font-size:9.5px;padding:2px 7px;border-radius:5px;margin:3px 3px 0 0;
+    border:1px solid var(--border);color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+  .chip.sig{border-color:var(--signal);color:#9db0ff;background:var(--signal-soft)}
+
+  .frontier{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:4px}
+  @media(max-width:760px){.frontier{grid-template-columns:1fr}}
+  .fbox{border-radius:12px;padding:16px 18px;border:1px solid var(--border);background:var(--panel)}
+  .fbox.no{border-color:#3a2330;background:#1c1417} .fbox.yes{border-color:#23323a;background:#13191c}
+  .fbox .ft{font-family:'Space Mono',monospace;font-size:11px;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-weight:700}
+  .fbox.no .ft{color:var(--red)} .fbox.yes .ft{color:var(--cyan)}
+  .fbox ul{margin:0;padding-left:18px;line-height:1.7;font-size:13px} .fbox li{margin:2px 0}
+
+  .flow{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:24px 20px;overflow-x:auto}
+  .spine{display:flex;align-items:center;gap:0;min-width:820px}
+  .node{background:var(--panel2);border:1px solid var(--border);border-radius:10px;padding:11px 13px;font-size:12.5px;font-weight:700;
+    text-align:center;min-width:84px;line-height:1.25}
+  .node small{display:block;font-family:'Space Mono',monospace;font-size:9px;color:var(--muted);font-weight:400;margin-top:3px;text-transform:uppercase;letter-spacing:.5px}
+  .node.entry{border-color:var(--signal)} .node.code{border-color:var(--gold)} .node.dedup{border-color:var(--violet)}
+  .arrow{flex:0 0 26px;height:2px;background:linear-gradient(90deg,var(--border),var(--signal));position:relative}
+  .arrow::after{content:"";position:absolute;right:-1px;top:-4px;border:5px solid transparent;border-left-color:var(--signal)}
+
+  .verdicts{display:grid;grid-template-columns:repeat(6,1fr);gap:11px;margin-top:26px}
+  @media(max-width:980px){.verdicts{grid-template-columns:repeat(2,1fr)}}
+  .vbox{border:1px solid var(--border);border-radius:10px;padding:12px;background:var(--panel2)}
+  .vh{font-family:'Space Mono',monospace;font-size:10.5px;font-weight:700;letter-spacing:.3px;text-transform:uppercase;margin-bottom:6px}
+  .vbox .vd{font-size:11.5px;color:var(--muted);line-height:1.45}
+  .vbox .act{margin-top:8px;font-family:'Space Mono',monospace;font-size:9.5px;padding:3px 7px;border-radius:5px;display:inline-block}
+  .v-green{border-color:#234a32}.v-green .vh{color:var(--green)}.v-green .act{background:#13241a;color:var(--green)}
+  .v-red{border-color:#4a2330}.v-red .vh{color:var(--red)}.v-red .act{background:#241317;color:var(--red)}
+  .v-violet{border-color:#3a2f4a}.v-violet .vh{color:var(--violet)}.v-violet .act{background:#1c1724;color:var(--violet)}
+  .v-amber{border-color:#4a3d23}.v-amber .vh{color:var(--amber)}.v-amber .act{background:#241f13;color:var(--amber)}
+  .v-cyan{border-color:#234a4a}.v-cyan .vh{color:var(--cyan)}.v-cyan .act{background:#13211f;color:var(--cyan)}
+  .v-gray{border-color:var(--border)}.v-gray .vh{color:var(--muted)}.v-gray .act{background:#1b1b24;color:var(--muted)}
+
+  .hitl{margin-top:18px;border:1px dashed var(--gold);border-radius:10px;padding:13px 16px;background:#1a1710;font-size:12.5px;line-height:1.6}
+  .hitl b{color:var(--gold);font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.5px;text-transform:uppercase}
+
+  .tree{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:18px 20px;
+    font-family:'Space Mono',monospace;font-size:12.5px;line-height:1.85}
+  .tree .new{color:var(--signal)} .tree .new::after{content:" ◂ específico/local";color:var(--gold);font-size:10px}
+  .tree .reuse{color:var(--muted)} .tree .dir{color:var(--txt);font-weight:700}
+
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px;font-family:'Space Mono',monospace;font-size:11px;color:var(--muted)}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+  @media(max-width:760px){.rules{grid-template-columns:1fr}}
+  .rule{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:13px 15px;font-size:13px;line-height:1.55}
+  .rule .rk{font-family:'Space Mono',monospace;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--gold);margin-bottom:6px}
+  .rule code{background:var(--panel2);border:1px solid var(--border);border-radius:4px;padding:1px 5px;font-size:11.5px;color:#9db0ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <span class="wm">Tesorería</span><span class="org">Spec · verificación de pagos</span>
+    <div class="right"><span class="dot"></span>spec · v2 service-desk</div>
+  </div>
+
+  <h1 class="title">Agente Tesorería</h1>
+  <div class="sub">Verifica el comprobante de un pedido del service desk contra el Excel de movimientos y aprueba o rechaza el documento.</div>
+  <span class="tag">On-prem · service desk por API · el Excel nunca sale de la empresa</span>
+
+  <!-- CAPAS -->
+  <h2 class="sec">Capas del sistema</h2>
+  <div class="layers">
+    <div class="card local">
+      <div class="h">Entrada</div>
+      <div class="b"><b>Poll de la API</b> del service desk · cola de tesorería. <span>Baja el comprobante del ticket.</span></div>
+      <div><span class="chip sig">service desk</span><span class="chip">conector pluggable</span></div>
+    </div>
+    <div class="card">
+      <div class="h">Workflow</div>
+      <div class="b"><b>LangGraph</b> local. Estado por caso, dedup, HITL por re-entrada.</div>
+      <div><span class="chip">grafo</span><span class="chip">checkpointer</span></div>
+    </div>
+    <div class="card">
+      <div class="h">Agente (LLM nube)</div>
+      <div class="b"><b>Extractor</b> (visión) + redactor de motivo. <span>Solo ve el comprobante.</span></div>
+      <div><span class="chip">extractor</span><span class="chip">motivo</span></div>
+    </div>
+    <div class="card local">
+      <div class="h">Acción</div>
+      <div class="b"><b>Aprobar/Rechazar</b> el ticket por API. <span>La plataforma rutea el mail.</span></div>
+      <div><span class="chip sig">sin SMTP</span><span class="chip">comentario</span></div>
+    </div>
+    <div class="card local">
+      <div class="h">Datos</div>
+      <div class="b"><b>Excel</b> local · lectura + <b>write-back</b> de columna de control. <span>Matching = código.</span></div>
+      <div><span class="chip sig">no sale</span><span class="chip">marca ticket #N</span></div>
+    </div>
+  </div>
+
+  <!-- FRONTERA -->
+  <h2 class="sec">Frontera de datos</h2>
+  <div class="frontier">
+    <div class="fbox no">
+      <div class="ft">✕ Nunca sale de la empresa</div>
+      <ul>
+        <li><b>El Excel de movimientos</b> (todos, unificados). Se lee y se marca local; jamás se copia ni va a un LLM.</li>
+        <li>Credenciales del <b>service desk</b> (viven solo en el contenedor).</li>
+        <li>El <b>matching y el dedup</b> son código determinista, sin IA.</li>
+      </ul>
+    </div>
+    <div class="fbox yes">
+      <div class="ft">→ Sale (mínimo)</div>
+      <ul>
+        <li>Los campos de <b>un</b> comprobante por caso (importe, fecha, ref, contraparte, CBU).</li>
+        <li>Se mandan al LLM nube solo para extraerlos del PDF/imagen.</li>
+        <li>El email queda fuera: ni IMAP ni SMTP en el agente.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- FLUJO -->
+  <h2 class="sec">Grafo del flujo</h2>
+  <div class="flow">
+    <div class="spine">
+      <div class="node entry">Poll<small>service desk</small></div>
+      <div class="arrow"></div>
+      <div class="node">Tomar pedido<small>baja comprobante</small></div>
+      <div class="arrow"></div>
+      <div class="node">Extracción<small>LLM visión</small></div>
+      <div class="arrow"></div>
+      <div class="node dedup">Dedup<small>¿ya confirmado?</small></div>
+      <div class="arrow"></div>
+      <div class="node code">Matching<small>código · Decimal</small></div>
+      <div class="arrow"></div>
+      <div class="node">Acción<small>aprobar/rechazar</small></div>
+    </div>
+
+    <div class="verdicts">
+      <div class="vbox v-green"><div class="vh">Confirmado</div><div class="vd">Match exacto, 1 candidato.</div><div class="act">→ Aprobar + write-back</div></div>
+      <div class="vbox v-violet"><div class="vh">Ya confirmado</div><div class="vd">El movimiento ya estaba chequeado en otro ticket.</div><div class="act">→ Rechazar · "en #XXX"</div></div>
+      <div class="vbox v-red"><div class="vh">No figura</div><div class="vd">Sin match y el período sí está cargado.</div><div class="act">→ Rechazar</div></div>
+      <div class="vbox v-amber"><div class="vh">Dudoso</div><div class="vd">Parcial, >1 candidato o importe difiere.</div><div class="act">→ Escalar</div></div>
+      <div class="vbox v-cyan"><div class="vh">Pendiente</div><div class="vd">Período aún no cargado.</div><div class="act">→ Esperar + reintenta</div></div>
+      <div class="vbox v-gray"><div class="vh">Ilegible</div><div class="vd">Sin datos mínimos del comprobante.</div><div class="act">→ Rechazar / reenvío</div></div>
+    </div>
+
+    <div class="hitl">
+      <b>HITL · acción en el service desk</b> &nbsp;— El agente <b>transiciona</b> el ticket y deja el motivo como comentario;
+      la plataforma dispara el mail <b>adelante</b> (sector siguiente, si aprueba) o <b>atrás</b> (solicitante, si rechaza).
+      Dudosos y pendientes vencidos quedan a revisión humana de tesorería.
+    </div>
+  </div>
+
+  <!-- REGLAS -->
+  <h2 class="sec">Reglas de verificación</h2>
+  <div class="rules">
+    <div class="rule"><div class="rk">Dedup</div>Si el movimiento ya está marcado <code>chequeado · #N</code> → <b>rechaza</b>: "Confirmado anteriormente en el ticket #XXX". No re-confirma.</div>
+    <div class="rule"><div class="rk">Importe</div><b>Exacto al centavo</b> (<code>Decimal</code>). Diferencia pequeña → <b>dudoso</b> con la diferencia.</div>
+    <div class="rule"><div class="rk">Clave mínima + fecha</div>Coincide <b>CBU o contraparte</b>; ref corrobora; ventana <code>±3 días hábiles</code>.</div>
+    <div class="rule"><div class="rk">Frescura</div>Sin match: ¿hay movimientos con <code>fecha ≥ pago</code>? Sí → <b>no figura</b>. No → <b>pendiente</b>.</div>
+  </div>
+
+  <!-- ARCHIVOS -->
+  <h2 class="sec">Árbol de archivos</h2>
+  <div class="tree">
+<span class="dir">tesoreria/</span>
+├── <span class="reuse">api/index.py</span>
+├── server/
+│   ├── <span class="reuse">main.py</span>            <span style="color:#555"># FastAPI: dashboard, /api/*, salud</span>
+│   ├── <span class="reuse">auth.py</span>            <span style="color:#555"># gate SSO del portal</span>
+│   └── <span class="new">scheduler.py</span>       <span style="color:#555"># poll horario + re-verifica + escala</span>
+├── servicedesk/
+│   ├── <span class="new">connector.py</span>       <span style="color:#555"># interfaz: listar · bajar · comentar · transicionar</span>
+│   └── <span class="new">adapters/</span>          <span style="color:#555"># jira | servicenow | glpi (por confirmar)</span>
+├── graph/
+│   ├── <span class="new">state.py</span>
+│   ├── <span class="new">nodes.py</span>
+│   ├── <span class="new">edges.py</span>
+│   └── <span class="reuse">graph.py</span>
+├── ai_agents/         <span style="color:#555"># nunca agents/ (L4)</span>
+│   ├── <span class="new">extractor.py</span>
+│   └── <span class="new">motivo.py</span>
+├── prompts/           <span class="new">extractor · motivo (.txt)</span>
+├── matching/
+│   ├── <span class="new">matcher.py</span>         <span style="color:#555"># Decimal, frescura</span>
+│   └── <span class="new">dedup.py</span>           <span style="color:#555"># ¿ya confirmado en otro ticket?</span>
+├── data/
+│   └── <span class="new">excel_io.py</span>        <span style="color:#555"># openpyxl: lectura + write-back columna control</span>
+├── tools/
+│   └── <span class="reuse">db.py</span>             <span style="color:#555"># SQLite/Postgres local + audit_events</span>
+├── <span class="reuse">server/dashboard.html</span>
+├── <span class="new">Dockerfile</span> + <span class="new">docker-compose.yml</span>
+└── <span class="new">config.example.env</span>   <span style="color:#555"># service desk, Excel + columnas, reglas</span>
+  </div>
+  <div class="legend">
+    <span><span class="sw" style="background:var(--signal)"></span> específico / local de este agente</span>
+    <span><span class="sw" style="background:var(--muted)"></span> reutilizado del template</span>
+    <span><span class="sw" style="background:var(--violet)"></span> deduplicación (nuevo)</span>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,9 @@
+[project]
+name = "agente-tesoreria"
+version = "0.1.0"
+description = "Agente de Tesorería: verifica comprobantes de pago contra el Excel de movimientos y resuelve el ticket."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

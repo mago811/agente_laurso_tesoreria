@@ -1,0 +1,17 @@
+# Núcleo (fases 0-4): Excel, matching, conector
+openpyxl>=3.1
+python-dotenv>=1.0
+
+# Fases 3-6: IA, grafo, servidor y scheduler (se instalan desde ya para fijar el entorno)
+openai>=1.40
+langgraph>=0.2
+langgraph-checkpoint-sqlite>=2.0
+fastapi>=0.110
+uvicorn>=0.29
+apscheduler>=3.10,<4
+requests>=2.31
+pyjwt>=2.8
+itsdangerous>=2.1
+
+# Tests
+pytest>=8.0

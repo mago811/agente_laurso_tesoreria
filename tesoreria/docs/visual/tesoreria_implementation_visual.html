@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agente Tesorería — Implementación visual</title>
+<style>
+  :root{
+    --bg:#0F0F14; --panel:#16161D; --panel2:#1b1b24; --border:#2a2a34; --line:#23232b;
+    --txt:#ECECEF; --muted:#8A8A95; --signal:#2348FF; --signal-soft:#2348FF22;
+    --gold:#E9C84B; --green:#46c06b; --red:#f0616d; --cyan:#49c5d6; --violet:#9b7bd6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:'Syne',-apple-system,Segoe UI,Arial,sans-serif;font-size:14px;padding:20px 24px 60px}
+  .wrap{max-width:1280px;margin:0 auto}
+  .mono{font-family:'Space Mono',ui-monospace,Consolas,monospace}
+
+  .topbar{display:flex;align-items:center;gap:18px;padding:6px 4px 18px;border-bottom:1px solid var(--line)}
+  .wm{font-weight:800;font-size:20px;letter-spacing:-1px;text-transform:uppercase;line-height:1}
+  .org{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+  .right{margin-left:auto;display:flex;align-items:center;gap:14px;font-family:'Space Mono',monospace;font-size:12px;color:var(--muted)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--signal);animation:pulse 2.4s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 #2348ff66}70%{box-shadow:0 0 0 7px #2348ff00}100%{box-shadow:0 0 0 0 #2348ff00}}
+
+  h1.title{font-size:26px;margin:22px 0 2px;letter-spacing:-.5px}
+  .sub{color:var(--muted);font-family:'Space Mono',monospace;font-size:12.5px;margin-bottom:14px}
+
+  .progwrap{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:8px}
+  .progtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;font-family:'Space Mono',monospace;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+  .bar{height:10px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;overflow:hidden}
+  .bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--signal),var(--cyan))}
+
+  h2.sec{font-family:'Space Mono',monospace;font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);
+    margin:34px 0 16px;font-weight:700;display:flex;align-items:center;gap:10px}
+  h2.sec::before{content:"";width:14px;height:2px;background:var(--signal);display:inline-block}
+
+  .pipe{display:flex;gap:0;align-items:stretch;overflow-x:auto;padding-bottom:4px}
+  .stage{flex:1;min-width:116px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px 11px;text-align:center}
+  .stage .num{font-family:'Space Mono',monospace;font-size:10px;color:var(--signal);font-weight:700}
+  .stage .nm{font-weight:700;font-size:13px;margin:5px 0 4px;line-height:1.2}
+  .stage .d{font-family:'Space Mono',monospace;font-size:9.5px;color:var(--muted);line-height:1.4}
+  .conn{flex:0 0 16px;display:flex;align-items:center;justify-content:center;color:var(--border);font-size:18px}
+
+  .phases{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:880px){.phases{grid-template-columns:1fr}}
+  .phase{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:15px 17px}
+  .phase h3{margin:0 0 4px;font-size:15px;display:flex;align-items:center;gap:9px}
+  .phase h3 .pn{font-family:'Space Mono',monospace;font-size:11px;color:var(--bg);background:var(--signal);padding:2px 7px;border-radius:5px;font-weight:700}
+  .phase .files{font-family:'Space Mono',monospace;font-size:10.5px;color:var(--gold);margin:0 0 10px}
+  .phase ul{margin:0;padding-left:6px;list-style:none}
+  .phase li{position:relative;padding:4px 0 4px 22px;font-size:12.5px;line-height:1.45;color:#d6d6db}
+  .phase li::before{content:"☐";position:absolute;left:0;color:var(--muted)}
+  .phase li.done{color:var(--txt)}
+  .phase li.done::before{content:"☑";color:var(--green)}
+  .phase.ok{border-color:#2f6b45}
+  .phase li.lesson::after{content:attr(data-l);font-family:'Space Mono',monospace;font-size:9px;color:var(--gold);
+    border:1px solid #4a3d23;background:#1a1710;border-radius:4px;padding:0 5px;margin-left:6px}
+
+  .legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:16px;font-family:'Space Mono',monospace;font-size:11px;color:var(--muted)}
+  .legend span{display:flex;align-items:center;gap:6px}
+  .sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <span class="wm">Tesorería</span><span class="org">Plan de implementación · v2 service-desk</span>
+    <div class="right"><span class="dot"></span>plan</div>
+  </div>
+
+  <h1 class="title">Agente Tesorería — Implementación</h1>
+  <div class="sub">datos → conector service desk → IA → matching/dedup → grafo → servidor → deploy → smoke</div>
+
+  <div class="progwrap">
+    <div class="progtop"><span>Progreso del build</span><span>3 / 9 fases · 16 / 39 tareas</span></div>
+    <div class="bar"><i style="width:41%"></i></div>
+  </div>
+
+  <h2 class="sec">Pipeline de fases</h2>
+  <div class="pipe">
+    <div class="stage"><div class="num">F0</div><div class="nm">Bootstrap</div><div class="d">estructura · deps · config</div></div>
+    <div class="conn">›</div>
+    <div class="stage"><div class="num">F1</div><div class="nm">Datos</div><div class="d">Excel lectura + write-back</div></div>
+    <div class="conn">›</div>
+    <div class="stage"><div class="num">F2</div><div class="nm">Service desk</div><div class="d">conector + adapter</div></div>
+    <div class="conn">›</div>
+    <div class="stage"><div class="num">F3</div><div class="nm">IA</div><div class="d">extractor · motivo</div></div>
+    <div class="conn">›</div>
+    <div class="stage"><div class="num">F4</div><div class="nm">Matching</div><div class="d">dedup · Decimal · frescura</div></div>
+    <div class="conn">›</div>
+    <div class="stage"><div class="num">F5</div><div class="nm">Grafo</div><div class="d">estado · nodos · acción</div></div>
+    <div class="conn">›</div>
+    <div class="stage"><div class="num">F6</div><div class="nm">Servidor</div><div class="d">API · scheduler · panel</div></div>
+    <div class="conn">›</div>
+    <div class="stage"><div class="num">F7</div><div class="nm">Deploy</div><div class="d">servicio Windows on-prem</div></div>
+    <div class="conn">›</div>
+    <div class="stage"><div class="num">F8</div><div class="nm">Smoke</div><div class="d">e2e + limpieza</div></div>
+  </div>
+
+  <h2 class="sec">Checklist por fase</h2>
+  <div class="phases">
+
+    <div class="phase ok">
+      <h3><span class="pn">F0</span> Bootstrap</h3>
+      <div class="files">estructura · requirements · .env.example</div>
+      <ul>
+        <li class="lesson done" data-l="L4">Carpeta <span class="mono">ai_agents/</span>, nunca agents/</li>
+        <li class="done">Deps: langgraph, openai, openpyxl, cliente service desk, fastapi, apscheduler</li>
+        <li class="done">config: conector service desk + Excel (columnas + control) + reglas</li>
+        <li class="done">.gitignore: .env, credenciales, runtime/, *.db</li>
+      </ul>
+    </div>
+
+    <div class="phase ok">
+      <h3><span class="pn">F1</span> Datos — Excel local</h3>
+      <div class="files">data/excel_io.py · create_tables.sql</div>
+      <ul>
+        <li class="done">Leer .xlsx sincronizado; nunca copiar/subir</li>
+        <li class="done">Mapeo de columnas + columna de control</li>
+        <li class="lesson done" data-l="L12">Importe→Decimal, fecha→date, CBU/contraparte canónicos</li>
+        <li class="done"><b>Write-back</b> acotado: marca "chequeado · #N" sin tocar la data</li>
+        <li class="done">movimientos_desde(fecha) para la frescura</li>
+      </ul>
+    </div>
+
+    <div class="phase">
+      <h3><span class="pn">F2</span> Conector del service desk</h3>
+      <div class="files">servicedesk/connector.py · adapters/</div>
+      <ul>
+        <li class="done">Interfaz: listar · bajar comprobante · comentar · transicionar</li>
+        <li class="done">Adapter mock para desarrollar sin la plataforma real</li>
+        <li>Adapter real <b>por confirmar</b> (Jira SM / ServiceNow / GLPI)</li>
+        <li>Credenciales solo on-prem; idempotencia de tickets tomados</li>
+      </ul>
+    </div>
+
+    <div class="phase">
+      <h3><span class="pn">F3</span> Agentes LLM</h3>
+      <div class="files">ai_agents/*.py · prompts/*.txt</div>
+      <ul>
+        <li>extractor (visión): JSON + confidence por campo</li>
+        <li class="lesson" data-l="L7">Parseo regex + fallback; nunca json.loads directo</li>
+        <li class="lesson" data-l="L12">Los números los manda el extractor</li>
+        <li>Redactor de motivo del ticket (español de España, formal)</li>
+      </ul>
+    </div>
+
+    <div class="phase ok">
+      <h3><span class="pn">F4</span> Matching + deduplicación</h3>
+      <div class="files">matching/dedup.py · matcher.py (+ tests)</div>
+      <ul>
+        <li class="done"><b>Dedup</b>: ¿ya marcado en otro ticket? → "ya confirmado en #XXX"</li>
+        <li class="lesson done" data-l="L12">Importe exacto al centavo (Decimal)</li>
+        <li class="done">CBU o contraparte; ref/fecha; ±3 días hábiles</li>
+        <li class="done">Frescura: ¿hay movimientos ≥ fecha pago + 3 hábiles?</li>
+        <li class="done">Tests: confirmado, duplicado, desfase, doble candidato, no cargado</li>
+      </ul>
+    </div>
+
+    <div class="phase">
+      <h3><span class="pn">F5</span> Grafo y flujo</h3>
+      <div class="files">graph/state.py · nodes.py · edges.py · graph.py</div>
+      <ul>
+        <li>state: ticket_id, confirmado_en_ticket, accion, motivo + Status</li>
+        <li>nodos: tomar · extracción · dedup · matching · aprobar/rechazar/escalar</li>
+        <li class="lesson" data-l="L14">Marca el movimiento <b>antes</b> de transicionar (idempotencia)</li>
+        <li class="lesson" data-l="L13">Transición con candado optimista (no pisa al humano)</li>
+      </ul>
+    </div>
+
+    <div class="phase">
+      <h3><span class="pn">F6</span> Servidor + scheduler + panel</h3>
+      <div class="files">server/main.py · scheduler.py · dashboard.html · auth.py</div>
+      <ul>
+        <li>FastAPI: /dashboard, /api/*, /chat, /health</li>
+        <li class="lesson" data-l="L14">Scheduler: poll + re-verifica + escala; presupuesto + idempotencia</li>
+        <li>Panel: aprobados/rechazados/duplicados/dudosos/pendientes + N° ticket</li>
+        <li>Gate SSO (agent=="tesoreria"); audit_events append-only</li>
+      </ul>
+    </div>
+
+    <div class="phase">
+      <h3><span class="pn">F7</span> Deploy on-prem</h3>
+      <div class="files">servicio Windows · venv · doc de instalación (VM sin Docker)</div>
+      <ul>
+        <li>Un servicio Windows (FastAPI + scheduler) con acceso R/W a la carpeta del Excel</li>
+        <li>.env local en la VM (fuera del repo); credenciales del service desk solo en la VM</li>
+        <li>Reinicio automático del servicio + /health</li>
+        <li>Guía para IT: git pull, venv, .env, ruta del Excel, conector (URL/estados)</li>
+      </ul>
+    </div>
+
+    <div class="phase">
+      <h3><span class="pn">F8</span> Smoke test + limpieza</h3>
+      <div class="files">end-to-end</div>
+      <ul>
+        <li>Pago real → Aprobado + write-back · mismo comprobante → Rechazado "en #XXX"</li>
+        <li>Inexistente cargado → Rechazado "no figura"</li>
+        <li>Pago de hoy no cargado → Pendiente → re-verifica al cargar</li>
+        <li>Doble candidato → Dudoso + escalado</li>
+        <li>Verificar: Excel no salió, write-back solo en la columna de control</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <div class="legend">
+    <span><span class="sw" style="background:var(--signal)"></span> fase</span>
+    <span><span class="sw" style="background:var(--violet)"></span> deduplicación (nuevo)</span>
+    <span><span class="sw" style="background:var(--gold)"></span> lección del KB (L#)</span>
+  </div>
+
+</div>
+</body>
+</html>

@@ -117,18 +117,37 @@ def contraparte_coincide(a, b) -> bool:
     return menor <= mayor
 
 
+_LARGO_CBU = 22
+
+
+def _cuenta_de_cbu(cbu: str) -> str:
+    """Tramo de número de cuenta de un CBU/CVU: posiciones 9-21 (13 dígitos), sin ceros a la izquierda."""
+    return cbu[8:21].lstrip("0")
+
+
+def _numero_valido(digitos: str) -> bool:
+    return len(digitos) >= 6 and len(set(digitos)) > 1
+
+
 def cuenta_coincide(a, b) -> bool:
-    """CBU/CVU/nro de cuenta (dígitos, ≥6, uno contenido en el otro) o alias (texto exacto)."""
+    """CBU/CVU completo (22 dígitos), nro de cuenta exacto contra el tramo de cuenta del CBU, o alias exacto.
+
+    Nunca por subcadena arbitraria: un fragmento de dígitos contenido en un CBU no prueba identidad.
+    """
     a_txt, b_txt = str(a or "").strip(), str(b or "").strip()
     if not a_txt or not b_txt:
         return False
     if re.search(r"[A-Za-z]", a_txt) or re.search(r"[A-Za-z]", b_txt):
         return a_txt.lower() == b_txt.lower()
     da, db = solo_digitos(a_txt), solo_digitos(b_txt)
-    if len(da) < 6 or len(db) < 6:
-        return False
-    corto, largo = (da, db) if len(da) <= len(db) else (db, da)
-    return corto in largo
+    if len(da) == _LARGO_CBU and len(db) == _LARGO_CBU:
+        return da == db
+    if len(da) == _LARGO_CBU or len(db) == _LARGO_CBU:
+        cbu, cuenta = (da, db) if len(da) == _LARGO_CBU else (db, da)
+        cuenta = cuenta.lstrip("0")
+        return _numero_valido(cuenta) and cuenta == _cuenta_de_cbu(cbu)
+    da, db = da.lstrip("0"), db.lstrip("0")
+    return _numero_valido(da) and da == db
 
 
 def normalizar_referencia(valor) -> str:

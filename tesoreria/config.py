@@ -42,8 +42,9 @@ class Reglas:
     frescura_dias_habiles: int = 3
     dias_pendiente_max: int = 5
     confianza_minima: float = 0.7
-    # creditos | debitos | ambos — qué signo de movimiento se compara. [ABIERTO] NOTES §Reglas.
-    signo: str = "ambos"
+    # creditos | debitos | ambos — qué signo de movimiento se compara. Default seguro para cobros:
+    # nunca confirmar un cobro contra un débito del mismo importe. [ABIERTO] NOTES §12.
+    signo: str = "creditos"
     feriados: frozenset[date] = field(default_factory=frozenset)
 
 
@@ -91,7 +92,7 @@ def cargar_config() -> Config:
         frescura_dias_habiles=int(_env("REGLA_FRESCURA_DIAS_HABILES", "3")),
         dias_pendiente_max=int(_env("REGLA_DIAS_PENDIENTE_MAX", "5")),
         confianza_minima=float(_env("REGLA_CONFIANZA_MINIMA", "0.7")),
-        signo=_env("REGLA_SIGNO_MOVIMIENTO", "ambos").lower(),
+        signo=_env("REGLA_SIGNO_MOVIMIENTO", "creditos").lower(),
         feriados=_feriados(_env("FERIADOS")),
     )
     return Config(

@@ -69,9 +69,15 @@ _Última actualización: 2026-10-27 (fases 0, 1, 2-mock y 4 construidas)._
 11. **Idioma de los comentarios en el ticket.** El spec dice español de España formal; el cliente es
     argentino. Confirmar si se mantiene España o se usa español rioplatense formal («usted», sin voseo).
 
-12. **Signo de los movimientos** (`REGLA_SIGNO_MOVIMIENTO`, hoy `ambos`). ¿Los comprobantes son
-    siempre cobros (créditos en el Excel)? Si es así, conviene `creditos` para no confirmar contra un
-    débito del mismo importe. `[ABIERTO]`
+12. **Signo de los movimientos** (`REGLA_SIGNO_MOVIMIENTO`, default `creditos`). Se asume que los
+    comprobantes son **cobros** (créditos en el Excel): nunca se confirma contra un débito del mismo
+    importe. Si Tesorería también verifica pagos salientes, hay que guardar la dirección esperada por
+    ticket en vez de usar `ambos` (que compara valor absoluto). `[ABIERTO]`
+
+12b. **Identidad por cuenta.** Se exige CBU/CVU completo (22 dígitos) o el número de cuenta exacto
+    contra el tramo de cuenta del CBU; no se aceptan fragmentos. Si los comprobantes del cliente
+    muestran la cuenta enmascarada (p. ej. `****7370`), la identidad tendrá que salir de la
+    contraparte/CUIT.
 
 13. **"Diferencia pequeña" de importe** (`REGLA_DIFERENCIA_DUDOSO_PCT`, hoy 2 %). El spec no la
     cuantifica: hasta ese porcentaje el caso se escala como DUDOSO en vez de rechazarse. `[VERIFICAR]`

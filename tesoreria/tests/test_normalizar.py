@@ -53,12 +53,21 @@ def test_contraparte_nombre_suelto_corto_no_matchea():
     assert not contraparte_coincide("Ana", "ANA MARIA LOPEZ")
 
 
-def test_cuenta_cbu_alias_y_parcial():
+def test_cuenta_cbu_completo_cuenta_y_alias():
     cbu = "0170099220000067797370"
     assert cuenta_coincide(cbu, cbu)
-    assert cuenta_coincide("6779737", cbu)
+    assert cuenta_coincide("2000006779737", cbu)
     assert cuenta_coincide("acme.pagos.mp", "ACME.PAGOS.MP")
+    assert cuenta_coincide("00123456", "123456")
+
+
+def test_cuenta_no_acepta_subcadenas_ni_numeros_triviales():
+    cbu = "0170099220000067797370"
+    assert not cuenta_coincide("6779737", cbu)
+    assert not cuenta_coincide("000067", cbu)
     assert not cuenta_coincide("12345", cbu)
+    assert not cuenta_coincide("0170099220000067797371", cbu)
+    assert not cuenta_coincide("1111111", "1111111")
 
 
 def test_referencia_ignora_ceros_y_separadores():

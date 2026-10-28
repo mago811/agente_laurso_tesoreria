@@ -67,6 +67,16 @@ class Config:
     # CBU/CVU/alias de las cuentas del propio tenant: nunca prueban la identidad del pagador.
     cuentas_propias: frozenset[str]
     tenant_nombre: str
+    # Poll horario en horario laboral (spec §1). Sintaxis cron de APScheduler: días "mon-fri", horas "9-18".
+    poll_dias: str = "mon-fri"
+    poll_horas: str = "9-18"
+    poll_minuto: int = 0
+    zona_horaria: str = "America/Argentina/Buenos_Aires"
+    # Corte de una corrida: lo que queda sigue en la cola para la siguiente (L14). Menor que la cadencia.
+    poll_presupuesto_s: int = 2700
+    servidor_host: str = "127.0.0.1"
+    servidor_puerto: int = 8800
+    portal_url: str = ""
 
 
 def _env(nombre: str, default: str = "") -> str:
@@ -120,6 +130,14 @@ def cargar_config() -> Config:
         openai_model=_env("OPENAI_MODEL", "gpt-4o"),
         cuentas_propias=_lista(_env("CUENTAS_PROPIAS")),
         tenant_nombre=_env("TENANT_NOMBRE", "Garantizar"),
+        poll_dias=_env("POLL_DIAS", "mon-fri"),
+        poll_horas=_env("POLL_HORAS", "9-18"),
+        poll_minuto=int(_env("POLL_MINUTO", "0")),
+        zona_horaria=_env("ZONA_HORARIA", "America/Argentina/Buenos_Aires"),
+        poll_presupuesto_s=int(_env("POLL_PRESUPUESTO_S", "2700")),
+        servidor_host=_env("SERVIDOR_HOST", "127.0.0.1"),
+        servidor_puerto=int(_env("SERVIDOR_PUERTO", "8800")),
+        portal_url=_env("PORTAL_URL"),
     )
 
 

@@ -1,0 +1,366 @@
+<!doctype html>
+<!--
+  ┌──────────────────────────────────────────────────────────────────────────┐
+  │  WORKFORCE AI by Lobox — SHELL CANÓNICO DE DASHBOARD (estándar de marca)  │
+  │                                                                          │
+  │  Estética ÚNICA para TODOS los agentes (Marlon = Alaya = Gonzalo…).       │
+  │  Lo único que cambia por agente es el CONTENIDO (qué KPIs, qué columnas,  │
+  │  qué paneles) y los endpoints /api/*. El shell (tokens, tipografías,      │
+  │  topbar, KPI cards, tabla, panel de chat, online+reloj) NO se toca.       │
+  │                                                                          │
+  │  agent-build copia este archivo a <agente>/server/dashboard.html y solo  │
+  │  rellena las zonas marcadas «AGENTE: …» (no anidar marcas de comentario). │
+  │                                                                          │
+  │  Reglas duras:                                                            │
+  │   · Tipografías: Syne (titulares) + Space Mono (labels/datos).            │
+  │   · Paleta: azul Signal #2348FF + oro #E9C84B sobre dark #0F0F14.         │
+  │   · Wordmark: «WORKFORCE» + caja «AI» + «by Lobox · <SECTOR>».            │
+  │   · online (punto Signal que late) + reloj mono.                         │
+  │   · Panel «Hablar con el agente» (POST /chat).                           │
+  │   · TODO dato de origen externo/usuario se escapa con esc() antes de      │
+  │     innerHTML (anti-XSS almacenado). Números via f() (coerciona a number).│
+  │   · «← Volver al portal» con PORTAL_URL (oculto si no está).              │
+  └──────────────────────────────────────────────────────────────────────────┘
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Workforce AI — Tesorería · {{TENANT}}</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0F0F14; --panel:#16161D; --panel2:#1b1b24; --border:#2a2a34; --line:#23232b;
+    --txt:#ECECEF; --muted:#8A8A95; --signal:#2348FF; --signal-soft:#2348FF22;
+    --gold:#E9C84B; --green:#46c06b; --red:#f0616d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:'Syne',-apple-system,Segoe UI,Arial,sans-serif;font-size:14px;padding:18px 22px 40px}
+  .wrap{max-width:1480px;margin:0 auto}
+  .mono{font-family:'Space Mono',ui-monospace,Consolas,monospace}
+
+  .topbar{display:flex;align-items:center;gap:18px;padding:6px 4px 16px;border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:9px}
+  .wm{font-weight:800;font-size:22px;letter-spacing:-1px;text-transform:uppercase;line-height:1}
+  .ai{font-weight:800;font-size:18px;background:var(--signal);color:#fff;padding:2px 8px;border-radius:5px;line-height:1;letter-spacing:-.5px}
+  .org{font-family:'Space Mono';font-size:11px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+  .right{margin-left:auto;display:flex;align-items:center;gap:14px;font-family:'Space Mono';font-size:12px;color:var(--muted)}
+  .online{display:flex;align-items:center;gap:7px}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--signal);box-shadow:0 0 0 0 var(--signal);animation:pulse 2.4s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 #2348ff66}70%{box-shadow:0 0 0 7px #2348ff00}100%{box-shadow:0 0 0 0 #2348ff00}}
+
+  .grid{display:grid;grid-template-columns:1fr 360px;gap:16px;margin-top:18px;align-items:start}
+  @media(max-width:1080px){.grid{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+  .panel h2{font-family:'Space Mono';font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin:0 0 14px;font-weight:700}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+  @media(max-width:760px){.kpis{grid-template-columns:repeat(2,1fr)}}
+  .kpi{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px 18px}
+  .kpi .l{font-family:'Space Mono';font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1.2px}
+  .kpi .n{font-weight:800;font-size:30px;letter-spacing:-1px;margin-top:8px;font-style:italic}
+  .kpi .s{font-family:'Space Mono';font-size:11px;color:var(--muted);margin-top:4px}
+  .n.signal{color:var(--signal)} .n.gold{color:var(--gold)} .n.green{color:var(--green)}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{font-family:'Space Mono';color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:1px;font-weight:700}
+  .pill{font-family:'Space Mono';font-size:10px;padding:3px 9px;border-radius:6px;border:1px solid var(--border);text-transform:uppercase;letter-spacing:.5px;white-space:nowrap}
+  input,select{background:var(--bg);border:1px solid var(--border);border-radius:7px;color:var(--txt);padding:9px 10px;font-size:13px;width:100%;font-family:'Space Mono'}
+  input:focus,select:focus{outline:none;border-color:var(--signal)}
+  button.btn{font-family:'Syne';background:var(--signal);border:0;color:#fff;border-radius:7px;padding:10px 18px;font-weight:700;cursor:pointer;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+
+  .chat{display:flex;flex-direction:column;height:auto;max-height:calc(100vh - 150px);min-height:420px;position:sticky;top:18px}
+  .chat .head{display:flex;align-items:center;justify-content:space-between}
+  .chat .msgs{flex:1;overflow:auto;margin:12px 0;display:flex;flex-direction:column;gap:10px}
+  .hint{font-family:'Space Mono';font-size:12px;color:var(--muted);line-height:1.7}
+  .hint b{color:var(--signal);cursor:pointer;font-weight:400;display:block;margin-top:6px}
+  .msg{padding:10px 12px;border-radius:10px;font-size:13px;max-width:90%}
+  .msg.me{background:var(--signal);color:#fff;align-self:flex-end}
+  .msg.bot{background:var(--panel2);border:1px solid var(--border);align-self:flex-start;white-space:pre-wrap}
+  .composer{display:flex;gap:8px} .composer input{flex:1}
+  .tab{font-family:'Space Mono';font-size:12px;color:var(--muted);background:transparent;border:0;padding:7px 14px;border-radius:7px;cursor:pointer}
+  /* AGENTE: Tesorería — barra del ciclo, conflictos, pestañas, tabla de casos y detalle. */
+  .grid>*{min-width:0} /* la tabla scrollea dentro de su panel, no ensancha la página */
+  .topbar{flex-wrap:wrap}
+  .stack{display:flex;flex-direction:column;gap:16px}
+  .ciclo{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px}
+  .ciclo .dato{font-family:'Space Mono';font-size:12px;color:var(--muted)}
+  .ciclo .dato b{color:var(--txt);font-weight:400}
+  .ciclo .btn{margin-left:auto}
+  .badge{display:inline-block;margin:2px 0;font-family:'Space Mono';font-size:10px;padding:3px 8px;border-radius:6px;border:1px solid var(--gold);color:var(--gold);text-transform:uppercase;letter-spacing:.5px}
+  .tabs{display:flex;gap:4px;margin:-4px 0 12px;flex-wrap:wrap}
+  .tab.on{background:var(--signal-soft);color:var(--txt)}
+  .tabla{overflow-x:auto}
+  tbody tr{cursor:pointer} tbody tr:hover td{background:var(--panel2)}
+  td.mono{white-space:nowrap}
+  td.motivo{color:var(--muted);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  td a{color:var(--signal);text-decoration:none}
+  .pill.ok{border-color:var(--green);color:var(--green)} .pill.warn{border-color:var(--gold);color:var(--gold)}
+  .pill.bad{border-color:var(--red);color:var(--red)} .pill.info{border-color:var(--signal);color:#8ea0ff}
+  .vacio{font-family:'Space Mono';font-size:12px;color:var(--muted);padding:14px 4px}
+  .conflicto{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+  .conflicto:last-child{border-bottom:0}
+  .conflicto .acciones{display:flex;gap:8px;flex-wrap:wrap}
+  button.btn.sec{background:transparent;border:1px solid var(--border);color:var(--txt)}
+  button.btn.peligro{background:transparent;border:1px solid var(--red);color:var(--red)}
+  button.btn:disabled{opacity:.5;cursor:default}
+  .n.red{color:var(--red)}
+  .velo{position:fixed;inset:0;background:#0009;display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto;z-index:10}
+  .velo.on{display:flex}
+  .ficha{max-width:760px;width:100%}
+  .ficha dl{display:grid;grid-template-columns:170px 1fr;gap:6px 14px;margin:0 0 16px;font-size:13px}
+  .ficha dt{font-family:'Space Mono';font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.8px;padding-top:2px}
+  .ficha dd{margin:0;white-space:pre-wrap;word-break:break-word}
+  .evento{font-family:'Space Mono';font-size:12px;padding:6px 0;border-bottom:1px solid var(--line);color:var(--muted)}
+  .evento b{color:var(--txt);font-weight:400}
+  .aviso{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--border);border-radius:9px;padding:10px 16px;font-family:'Space Mono';font-size:12px;display:none;z-index:20;max-width:calc(100% - 32px)}
+  @media(max-width:600px){.ficha dl{grid-template-columns:1fr}.conflicto{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><span class="wm">Workforce</span><span class="ai">AI</span></div>
+    <span class="org">by Lobox · Tesorería · {{TENANT}}</span>
+    <div class="right">
+      <a id="volver-portal" href="{{PORTAL_URL}}" style="display:{{PORTAL_DISPLAY}};color:var(--muted);text-decoration:none;font-family:'Space Mono';font-size:12px">← Volver al portal</a>
+      <span class="online"><span class="dot"></span> online</span>
+      <span id="clock" class="mono">--:--:--</span>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="grid">
+    <div class="stack">
+      <!-- AGENTE: ciclo del poll, conflictos a resolver y tabla de casos. -->
+      <div class="panel ciclo">
+        <span class="dato">Última corrida · <b id="ultimo">—</b></span>
+        <span class="dato">Próxima · <b id="proxima">—</b></span>
+        <span id="badges"></span>
+        <button class="btn" id="btn-ciclo" onclick="correrCiclo()">Ejecutar ahora</button>
+      </div>
+
+      <div class="panel" id="panel-conflictos" style="display:none">
+        <h2>Conflictos — revisar la marca del Excel</h2>
+        <div class="hint" style="margin:-6px 0 6px">El agente marcó el movimiento, pero una persona resolvió el ticket antes
+          de que lo aprobara. Decida si el pago queda imputado a ese ticket o si la marca se libera.</div>
+        <div id="conflictos"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Casos</h2>
+        <div class="tabs" id="tabs">
+          <button class="tab on" data-vista="todos">Todos</button>
+          <button class="tab" data-vista="atencion">Requieren atención</button>
+          <button class="tab" data-vista="en_curso">En curso</button>
+          <button class="tab" data-vista="cerrados">Cerrados</button>
+        </div>
+        <div class="tabla">
+          <table>
+            <thead><tr><th>Ticket</th><th>Recibido</th><th>Estado</th><th>Veredicto</th><th>Acción</th><th>Motivo</th></tr></thead>
+            <tbody id="casos"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="panel chat">
+      <div class="head"><h2 style="margin:0">Hablar con el agente</h2>
+        <button class="tab" onclick="resetChat()">↺ nuevo</button></div>
+      <div class="msgs" id="msgs">
+        <div class="hint" id="hints">Pídale un resumen, una consulta o un dato —
+          <!-- AGENTE: sugerencias de preguntas con onclick="ask('…')" -->
+          <b onclick="ask('Resumen')">→ Resumen de los casos</b>
+          <b onclick="ask('¿Qué requiere revisión?')">→ ¿Qué requiere revisión?</b>
+          <b onclick="ask('Pendientes')">→ Pagos pendientes de la carga del Excel</b>
+          <b onclick="ask('¿Cuándo es el próximo ciclo?')">→ ¿Cuándo es el próximo ciclo?</b>
+        </div>
+      </div>
+      <div class="composer">
+        <input id="chat-in" placeholder="escriba su petición…" onkeydown="if(event.key==='Enter')sendChat()">
+        <button class="btn" onclick="sendChat()">Enviar</button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- AGENTE: ficha del caso y aviso flotante. -->
+<div class="velo" id="velo"><div class="panel ficha" id="ficha"></div></div>
+<div class="aviso" id="aviso"></div>
+<script>
+// Helpers comunes a todos los agentes.
+const esc = (s)=> String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f = (n)=> (Number(n)||0).toLocaleString('es-ES');
+function tick(){ const d=new Date(); document.getElementById('clock').textContent=d.toLocaleTimeString('es-ES',{hour12:false}); }
+setInterval(tick,1000); tick();
+async function api(path,opts={}){ const r=await fetch(path,{credentials:'same-origin',...opts}); if(!r.ok) throw new Error(r.status); return r.json(); }
+
+// Chat (estándar — POST /chat → {respuesta}).
+function addMsg(t,who){ const d=document.createElement('div'); d.className='msg '+who; d.textContent=t; document.getElementById('msgs').appendChild(d); document.getElementById('msgs').scrollTop=1e9; }
+function resetChat(){ document.getElementById('msgs').innerHTML=document.getElementById('hints').outerHTML; }
+function ask(q){ document.getElementById('chat-in').value=q; sendChat(); }
+async function sendChat(){
+  const i=document.getElementById('chat-in'); const q=i.value.trim(); if(!q) return; i.value='';
+  const h=document.getElementById('hints'); if(h) h.remove();
+  addMsg(q,'me'); addMsg('…','bot');
+  try{ const r=await fetch('/chat',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({mensaje:q})});
+    const d=await r.json(); document.getElementById('msgs').lastChild.textContent=d.respuesta||'(sin respuesta)';
+  }catch(e){ document.getElementById('msgs').lastChild.textContent='No disponible.'; }
+}
+
+// AGENTE: Tesorería — KPIs, ciclo, conflictos, tabla de casos y ficha. Todo dato pasa por esc()/f().
+const $ = (id)=> document.getElementById(id);
+const CLASE = {CERRADO:'ok', ESCALADO:'warn', CONFLICTO:'bad', ERROR:'bad', PENDIENTE:'info', ESPERANDO_COMPROBANTE:'', TOMADO:'', MATCHING:''};
+const fecha = (iso)=> iso ? esc(String(iso).replace('T',' ').slice(0,16)) : '—';
+const enlace = (url, texto)=> /^https?:\/\//i.test(url||'') ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(texto)}</a>` : esc(texto);
+const sinFirma = (m)=> String(m||'').split('\n— Agente de Tesorería')[0].trim();
+let vista = 'todos';
+
+async function leer(path){
+  const r = await fetch(path,{credentials:'same-origin'});
+  if(r.status===401){ location.href='/acceso-denegado'; throw new Error('401'); }
+  if(!r.ok) throw new Error(r.status);
+  return r.json();
+}
+async function enviar(path, cuerpo){
+  const r = await fetch(path,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(cuerpo||{})});
+  const d = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(d.detail || ('Error '+r.status));
+  return d;
+}
+function avisar(t){ const a=$('aviso'); a.textContent=t; a.style.display='block'; clearTimeout(avisar.t); avisar.t=setTimeout(()=>a.style.display='none',5000); }
+
+function pintarKpis(k){
+  const cards = [
+    ['Aprobados', k.aprobados, 'green', 'pago confirmado en el Excel'],
+    ['Rechazados', k.rechazados, '', `no figura: ${f(k.no_figura)} · ilegible: ${f(k.ilegibles)}`],
+    ['Duplicados', k.duplicados, 'gold', 'confirmados en otro ticket'],
+    ['Dudosos', k.dudosos, 'gold', `esperando a Tesorería: ${f(k.escalados)}`],
+    ['Pendientes', k.pendientes, 'signal', 'el Excel aún no cubre la fecha'],
+    ['Sin comprobante', k.sin_comprobante, '', 'se pidió el adjunto'],
+    ['Conflictos', k.conflictos, k.conflictos ? 'red' : '', 'revisar la marca'],
+    ['Errores', k.errores, k.errores ? 'red' : '', 'se reintentan solos'],
+  ];
+  $('kpis').innerHTML = cards.map(([l,v,cl,s])=>
+    `<div class="kpi"><div class="l">${esc(l)}</div><div class="n ${cl}">${f(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
+}
+
+function pintarEstado(e){
+  const u = e.ultimo_ciclo;
+  let txt = 'todavía ninguna';
+  if(u){
+    const d = u.detalle || {};
+    if(u.evento==='CICLO') txt = `${fecha(d.fin||u.ts)} · ${f(d.procesados)} procesados · ${f(d.errores)} errores`;
+    else if(u.evento==='CICLO_FALLIDO') txt = `${fecha(u.ts)} · falló (se reintenta)`;
+    else txt = `${fecha(u.ts)} · omitida (otra en curso)`;
+  }
+  $('ultimo').innerHTML = e.en_curso ? 'en curso…' : txt;
+  $('proxima').innerHTML = e.proxima_corrida ? fecha(e.proxima_corrida) : 'sin programar';
+  const b = [];
+  if(e.servicedesk==='mock') b.push('service desk simulado');
+  if(e.extractor==='mock') b.push('extractor simulado');
+  if(e.acceso_abierto) b.push('acceso abierto (desarrollo)');
+  $('badges').innerHTML = b.map(x=>`<span class="badge">${esc(x)}</span>`).join(' ');
+  $('btn-ciclo').disabled = !!e.en_curso;
+}
+
+function pintarCasos(casos){
+  $('casos').innerHTML = casos.length ? casos.map(c=>`
+    <tr data-ticket="${esc(c.ticket_id)}">
+      <td class="mono">${enlace(c.ticket_url, c.ticket_id)}</td>
+      <td class="mono">${fecha(c.recibido_en)}</td>
+      <td><span class="pill ${CLASE[c.estado]||''}">${esc(c.estado_texto)}</span></td>
+      <td class="mono">${esc(c.veredicto||'—')}</td>
+      <td class="mono">${esc(c.accion||'—')}</td>
+      <td class="motivo">${esc(sinFirma(c.motivo))}</td>
+    </tr>`).join('') : `<tr><td colspan="6" class="vacio">No hay casos en esta vista.</td></tr>`;
+}
+
+function pintarConflictos(casos){
+  const lista = casos.filter(c=>c.estado==='CONFLICTO');
+  $('panel-conflictos').style.display = lista.length ? '' : 'none';
+  $('conflictos').innerHTML = lista.map(c=>`
+    <div class="conflicto">
+      <div><span class="mono">${enlace(c.ticket_url, c.ticket_id)}</span>
+        <span class="hint"> · fila ${esc(c.movimiento_fila ?? '—')} del Excel · ${fecha(c.actualizado_en)}</span></div>
+      <div class="acciones">
+        <button class="btn sec" data-ticket="${esc(c.ticket_id)}" data-decision="mantener">Mantener marca</button>
+        <button class="btn peligro" data-ticket="${esc(c.ticket_id)}" data-decision="liberar">Liberar marca</button>
+      </div>
+    </div>`).join('');
+}
+
+async function cargar(){
+  try{
+    const [k, e, c, a] = await Promise.all([leer('/api/kpis'), leer('/api/estado'), leer('/api/casos?vista='+encodeURIComponent(vista)), leer('/api/casos?vista=atencion')]);
+    pintarKpis(k); pintarEstado(e); pintarCasos(c); pintarConflictos(a);
+  }catch(err){ if(String(err.message)!=='401') avisar('No se pudieron cargar los datos ('+err.message+').'); }
+}
+
+async function correrCiclo(){
+  $('btn-ciclo').disabled = true;
+  try{ await enviar('/api/ciclo'); avisar('Corrida solicitada. Los datos se actualizarán al terminar.'); setTimeout(cargar, 4000); }
+  catch(err){ avisar(err.message); $('btn-ciclo').disabled = false; }
+}
+
+const TEXTO_DECISION = {
+  mantener: 'El pago quedará imputado a este ticket (por ejemplo, porque se aprobó a mano). Otro pedido por el mismo pago se rechazará como duplicado. ¿Confirma?',
+  liberar: 'Se borrará la marca del Excel y de la base local, y el movimiento volverá a quedar libre para otro pedido. ¿Confirma?',
+};
+async function resolver(ticket, decision){
+  if(!confirm(`Ticket ${ticket}\n\n${TEXTO_DECISION[decision]}`)) return;
+  try{
+    const r = await enviar('/api/casos/'+encodeURIComponent(ticket)+'/conflicto', {decision});
+    avisar(decision==='liberar' ? (r.fila_liberada ? `Marca liberada (fila ${r.fila_liberada}).` : 'La marca ya no estaba en el Excel; se limpió la base local.') : 'Marca mantenida.');
+    cargar();
+  }catch(err){ avisar(err.message); }
+}
+
+async function abrirFicha(ticket){
+  try{
+    const c = await leer('/api/casos/'+encodeURIComponent(ticket));
+    const comp = c.comprobante || {};
+    const filas = [
+      ['Ticket', enlace(c.ticket_url, c.ticket_id)], ['Solicitante', esc(c.solicitante||'—')],
+      ['Estado', `<span class="pill ${CLASE[c.estado]||''}">${esc(c.estado_texto)}</span>`],
+      ['Veredicto · acción', esc((c.veredicto||'—')+' · '+(c.accion||'—'))],
+      ['Comprobante', comp.importe ? esc(`${comp.importe} · ${comp.fecha||'s/f'} · ${comp.contraparte||'s/contraparte'}`) : '—'],
+      ['Fila del Excel', esc(c.movimiento_fila ?? '—') + (c.writeback_ok ? ' · marcada por el agente' : '')],
+      ['Confirmado antes en', esc(c.confirmado_en_ticket||'—')],
+      ['Motivo', esc(sinFirma(c.motivo)||'—')],
+      ['Recibido · actualizado', `${fecha(c.recibido_en)} · ${fecha(c.actualizado_en)}`],
+    ];
+    $('ficha').innerHTML = `<div class="head" style="display:flex;justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Caso ${esc(c.ticket_id)}</h2><button class="tab" onclick="cerrarFicha()">✕ cerrar</button></div>
+      <dl style="margin-top:14px">${filas.map(([t,v])=>`<dt>${esc(t)}</dt><dd>${v}</dd>`).join('')}</dl>
+      <h2>Auditoría</h2>
+      ${c.eventos.map(e=>`<div class="evento">${fecha(e.ts)} · <b>${esc(e.evento)}</b>${e.detalle ? ' · '+esc(typeof e.detalle==='string' ? e.detalle : JSON.stringify(e.detalle)) : ''}</div>`).join('') || '<div class="vacio">Sin eventos.</div>'}`;
+    $('velo').classList.add('on');
+  }catch(err){ if(String(err.message)!=='401') avisar('No se pudo abrir el caso.'); }
+}
+function cerrarFicha(){ $('velo').classList.remove('on'); }
+
+$('tabs').addEventListener('click', (ev)=>{
+  const b = ev.target.closest('[data-vista]'); if(!b) return;
+  vista = b.dataset.vista;
+  document.querySelectorAll('#tabs .tab').forEach(t=>t.classList.toggle('on', t===b));
+  cargar();
+});
+$('casos').addEventListener('click', (ev)=>{
+  if(ev.target.closest('a')) return;
+  const tr = ev.target.closest('tr[data-ticket]'); if(tr) abrirFicha(tr.dataset.ticket);
+});
+$('conflictos').addEventListener('click', (ev)=>{
+  const b = ev.target.closest('button[data-decision]'); if(b) resolver(b.dataset.ticket, b.dataset.decision);
+});
+$('velo').addEventListener('click', (ev)=>{ if(ev.target.id==='velo') cerrarFicha(); });
+document.addEventListener('keydown', (ev)=>{ if(ev.key==='Escape') cerrarFicha(); });
+
+cargar();
+setInterval(cargar, 60000);
+</script>
+</body>
+</html>

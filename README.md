@@ -16,7 +16,8 @@ empresa y al LLM solo van los campos de un comprobante por caso.
 | F2 Conector service desk | ✅ interfaz + adaptador mock · ⏳ adaptador real (plataforma por confirmar) |
 | F3 Extractor del comprobante + motivos del ticket | ✅ OpenAI + mock, con tests · ⏳ prueba con el modelo real |
 | F5 Grafo + ciclo de poll (checkpointer SQLite, idempotencia L13/L14, reconciliación) | ✅ con tests |
-| F6 Servidor/scheduler/panel · F7 Servicio Windows · F8 Smoke | ⏳ |
+| F6 Servidor + scheduler horario + panel (gate SSO, resolución de CONFLICTO, chat local) | ✅ con tests |
+| F7 Servicio Windows · F8 Smoke | ⏳ |
 
 ## Estructura
 
@@ -29,7 +30,7 @@ tesoreria/
 ├── ai_agents/ prompts/    extractor del comprobante (OpenAI con visión / mock de desarrollo)
 ├── graph/                 flujo LangGraph + ciclo de poll (ciclo.py)
 ├── data/db.py             base local: espejo de casos, auditoría, confirmaciones
-├── server/                FastAPI + scheduler + dashboard (F6)
+├── server/                FastAPI + scheduler del poll + panel (gate SSO, chat local sin LLM)
 ├── scripts/               create_tables.sql, sembrar_mock.py (Excel + comprobantes + tickets ficticios)
 └── tests/
 ```
@@ -43,6 +44,8 @@ python -m venv .venv
 copy .env.example .env                       # en desarrollo: EXTRACTOR_KIND=mock; sin EXCEL_PATH usa el Excel mock
 .venv\Scripts\python scripts\sembrar_mock.py  # Excel, comprobantes y 9 tickets ficticios (re-ejecutar = reset)
 .venv\Scripts\python scripts\correr_ciclo.py # una corrida del poll sobre los tickets simulados
+# panel en http://127.0.0.1:8800/dashboard (en el .env de desarrollo: ALLOW_OPEN_ACCESS=1, nunca en la VM)
+.venv\Scripts\python scripts\iniciar_servidor.py  # servidor + scheduler horario (lun-vie 9-18) en un solo proceso
 .venv\Scripts\python -m pytest
 ```
 

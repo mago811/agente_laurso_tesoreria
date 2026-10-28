@@ -70,6 +70,11 @@ def corrida_exclusiva(ruta: Path) -> Iterator[None]:
                 fcntl.flock(f, fcntl.LOCK_UN)
 
 
+def ruta_bloqueo(cfg) -> Path:
+    """Archivo de bloqueo compartido por el ciclo y las acciones del panel que tocan el Excel."""
+    return cfg.runtime_dir / "ciclo.lock"
+
+
 def hilo(ticket_id: str, ronda: int = 0) -> str:
     return f"tesoreria:{ticket_id}" + (f"#r{ronda}" if ronda else "")
 
@@ -81,7 +86,7 @@ def ronda_de(ticket_id: str, thread_id: str) -> int:
 
 def procesar_cola(ctx: Contexto, app, presupuesto_s: float | None = None,
                   reloj: Callable[[], float] = time.monotonic) -> ResumenCiclo:
-    with corrida_exclusiva(ctx.cfg.runtime_dir / "ciclo.lock"):
+    with corrida_exclusiva(ruta_bloqueo(ctx.cfg)):
         return _procesar(ctx, app, presupuesto_s, reloj)
 
 

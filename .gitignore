@@ -30,3 +30,6 @@ __pycache__/
 .idea/
 Thumbs.db
 desktop.ini
+
+# Capturas de pruebas del navegador
+.playwright-mcp/

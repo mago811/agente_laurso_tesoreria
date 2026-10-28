@@ -15,7 +15,7 @@ from pathlib import Path
 from openpyxl import load_workbook
 
 from config import ColumnasExcel, Config
-from matching.dedup import marca_control, ticket_de_marca
+from matching.dedup import es_marca_del_agente, marca_control, ticket_de_marca
 from matching.modelos import Movimiento
 from matching.normalizar import a_fecha, a_importe, normalizar_referencia
 
@@ -164,14 +164,36 @@ def marcar_confirmado(cfg: Config, movimiento: Movimiento, ticket_id: str, cuand
             return actual
         raise FilaYaMarcada(previo)
 
+    marca = marca_control(ticket_id, cuando)
+    _escribir_control(cfg, actual.fila, marca)
+    return replace(actual, control=marca)
+
+
+def liberar_marca(cfg: Config, ticket_id: str) -> int | None:
+    """Borra la marca de control que cita a `ticket_id` (resolución de un CONFLICTO desde el panel).
+
+    Solo toca una marca con el formato del agente que cite exactamente ese ticket; una marca manual o de
+    otro ticket nunca se borra. Devuelve la fila liberada, o None si ninguna fila cita el ticket.
+    """
+    citan = [m for m in leer_movimientos(cfg) if m.marcado and ticket_de_marca(m.control) == str(ticket_id)
+             and es_marca_del_agente(m.control)]
+    if not citan:
+        return None
+    if len(citan) > 1:
+        raise FilaNoEncontrada(f"Hay {len(citan)} filas marcadas por el ticket {ticket_id}: revisar a mano")
+    _escribir_control(cfg, citan[0].fila, None)
+    return citan[0].fila
+
+
+def _escribir_control(cfg: Config, fila: int, valor: str | None) -> None:
+    """Escribe (o vacía) la celda de control de una fila y reemplaza el archivo de forma atómica."""
     path = cfg.excel_path
     wb = _abrir(path, keep_vba=path.suffix.lower() == ".xlsm")
     try:
         ws = _hoja(wb, cfg)
         encabezado = next(ws.iter_rows(min_row=cfg.excel_fila_encabezado, max_row=cfg.excel_fila_encabezado, values_only=True), ())
         idx = _indices(encabezado, cfg.columnas)
-        marca = marca_control(ticket_id, cuando)
-        ws.cell(row=actual.fila, column=idx["control"] + 1, value=marca)
+        ws.cell(row=fila, column=idx["control"] + 1).value = valor
         tmp = path.with_name(f".{path.stem}.agente-tmp{path.suffix}")
         try:
             wb.save(tmp)
@@ -181,6 +203,5 @@ def marcar_confirmado(cfg: Config, movimiento: Movimiento, ticket_id: str, cuand
         finally:
             if tmp.exists():
                 tmp.unlink(missing_ok=True)
-        return replace(actual, control=marca)
     finally:
         wb.close()

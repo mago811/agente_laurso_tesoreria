@@ -1,7 +1,8 @@
 """Base local (SQLite): espejo consultable de los casos, auditoría append-only y espejo de confirmaciones.
 
 El estado vivo de cada caso está en el checkpointer de LangGraph; estas tablas son lo que leen el
-dashboard y la auditoría. Escribir aquí nunca rompe el flujo: un fallo se registra en el log y sigue.
+dashboard y la auditoría. Las escrituras del flujo nunca lo rompen: un fallo se registra en el log y sigue.
+Las de las acciones del panel (`cerrar_caso`, `borrar_confirmacion`) sí propagan el error, para informarlo.
 """
 from __future__ import annotations
 
@@ -98,6 +99,39 @@ class Repositorio:
             filas = con.execute(f"SELECT * FROM casos WHERE estado IN ({marcadores}) ORDER BY recibido_en", tuple(estados))
             return [dict(f) for f in filas]
 
+    def listar_casos(self, estados: Collection[str] | None = None, limite: int = 500) -> list[dict]:
+        """Casos para el panel, del más reciente al más antiguo."""
+        filtro, params = "", ()
+        if estados:
+            filtro = f"WHERE estado IN ({', '.join('?' for _ in estados)})"
+            params = tuple(estados)
+        with self._con() as con:
+            filas = con.execute(f"SELECT * FROM casos {filtro} ORDER BY recibido_en DESC LIMIT ?", (*params, limite))
+            return [dict(f) for f in filas]
+
+    def conteos(self) -> dict[str, dict[str, int]]:
+        """Conteos para los indicadores: por estado, por veredicto y por acción ejecutada por el agente."""
+        with self._con() as con:
+            por_estado = dict(con.execute("SELECT estado, COUNT(*) FROM casos GROUP BY estado").fetchall())
+            por_veredicto = dict(con.execute(
+                "SELECT veredicto, COUNT(*) FROM casos WHERE veredicto IS NOT NULL GROUP BY veredicto").fetchall())
+            por_accion = dict(con.execute(
+                "SELECT accion, COUNT(*) FROM casos WHERE estado = 'CERRADO' AND resuelto_por = 'agente' "
+                "AND accion IS NOT NULL GROUP BY accion").fetchall())
+        return {"estado": por_estado, "veredicto": por_veredicto, "accion": por_accion}
+
+    def cerrar_caso(self, ticket_id: str, resuelto_por: str, writeback_ok: bool) -> None:
+        with self._con() as con:
+            con.execute("UPDATE casos SET estado = 'CERRADO', resuelto_por = ?, writeback_ok = ?, actualizado_en = ? "
+                        "WHERE ticket_id = ?", (resuelto_por, int(writeback_ok), _ahora(), ticket_id))
+
+    def ultimo_evento(self, *eventos: str) -> dict | None:
+        marcadores = ", ".join("?" for _ in eventos)
+        with self._con() as con:
+            fila = con.execute(f"SELECT * FROM audit_events WHERE evento IN ({marcadores}) ORDER BY id DESC LIMIT 1",
+                               eventos).fetchone()
+        return dict(fila) if fila else None
+
     def auditar(self, ticket_id: str | None, evento: str, detalle: dict | None = None, thread_id: str | None = None) -> None:
         try:
             with self._con() as con:
@@ -123,6 +157,11 @@ class Repositorio:
                 )
         except sqlite3.Error:
             log.exception("No se pudo espejar la confirmación del ticket %s", ticket_id)
+
+    def borrar_confirmacion(self, ticket_id: str) -> None:
+        """Quita la confirmación del espejo (CONFLICTO liberado). Sin esto la marca se repondría en memoria."""
+        with self._con() as con:
+            con.execute("DELETE FROM confirmaciones WHERE ticket_id = ?", (ticket_id,))
 
     def confirmaciones(self) -> list[tuple[str, Movimiento, date]]:
         """Confirmaciones registradas, para reponer marcas que falten en el Excel (dedup de respaldo)."""

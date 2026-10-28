@@ -5,7 +5,7 @@ técnico. En el código, los puntos afectados llevan `[VERIFICAR]` / `[ABIERTO]`
 
 Prioridad: 🔴 bloqueante de producción · 🟠 seguridad · 🟡 negocio · 🔵 fuera de alcance.
 
-_Última actualización: 2026-10-28 (fases 0 a 5 construidas; adaptador real del service desk pendiente)._
+_Última actualización: 2026-10-28 (fases 0 a 6 construidas; adaptador real del service desk pendiente)._
 
 ---
 
@@ -63,8 +63,15 @@ _Última actualización: 2026-10-28 (fases 0 a 5 construidas; adaptador real del
    Seguridad** y actualizar los puntos 4, 6 y 7 de esa respuesta. Definir la **cuenta Windows** del
    servicio (sin privilegios de administrador, acceso R/W solo a la carpeta del Excel y a `runtime/`).
 
-8. **Exposición del dashboard.** Escuchar solo en la red interna (o `localhost` + proxy). Regla de
-   firewall de la VM. Gate SSO activo (`WF_SSO_SECRET`) o `DASHBOARD_TOKEN` en producción.
+8. **Exposición del panel.** Por defecto escucha solo en `127.0.0.1:8800` (`SERVIDOR_HOST`/`SERVIDOR_PUERTO`).
+   Para que Tesorería lo abra desde sus equipos hay que decidir con IT: (a) escuchar en la IP interna de la VM
+   con regla de firewall que solo admita la red de Tesorería, o (b) un proxy inverso con **HTTPS** delante.
+   - El gate está **cerrado por defecto**: sin `WF_SSO_SECRET` no entra nadie (salvo `DASHBOARD_TOKEN`).
+     Con el portal on-prem: `WF_SSO_SECRET` compartido con el portal, `AGENT_SESSION_SECRET` propio, ambos de
+     **32 caracteres o más** y aleatorios. En el portal, el `base_url` del agente apunta a `<host>/sso`.
+   - La cookie de sesión es `secure` (solo viaja por HTTPS). Si se elige (a) sin HTTPS, hay que poner
+     `SESSION_COOKIE_SECURE=0`, aceptando que la sesión viaje sin cifrar por la LAN. Recomendado: (b).
+   - `ALLOW_OPEN_ACCESS` **nunca** en la VM.
 
 9. **Retención de comprobantes descargados** (`runtime/`). Definir cuántos días se conservan
    antes de borrarlos.
@@ -107,12 +114,13 @@ _Última actualización: 2026-10-28 (fases 0 a 5 construidas; adaptador real del
 15b. **Casos que resuelve una persona** (escalados, o el ticket aprobado a mano). El agente no sabe qué fila
     eligió Tesorería, así que **no marca el Excel**. Si se aprueba a mano, Tesorería debe escribir la marca en
     `Control Agente` (cualquier texto sirve; ver §16) o el pago podría volver a confirmarse en otro ticket.
-    Alternativa en la Fase 6: acción "confirmar fila N" desde el panel.
+    Posible mejora: acción "confirmar fila N" desde el panel (no construida; decidir si hace falta).
 
 15c. **CONFLICTO.** Si el agente marcó el Excel y, antes de aprobar, una persona resolvió el ticket, el caso
     queda en `CONFLICTO` en el panel: Tesorería decide si la marca se mantiene o se borra. Mientras tanto,
-    otro pedido por ese mismo pago se **escala** (no se rechaza como duplicado). Para liberar la marca hay
-    que borrarla del Excel **y** de la base local (acción del panel, Fase 6).
+    otro pedido por ese mismo pago se **escala** (no se rechaza como duplicado). El panel ofrece dos acciones:
+    **Mantener marca** (el pago queda imputado a ese ticket) o **Liberar marca** (se borra del Excel y de la base
+    local y el movimiento vuelve a estar libre). Ambas quedan en la auditoría con el usuario del portal.
 
 15e. **Marca borrada en el Excel.** La base local guarda cada confirmación y la repone en memoria si la marca
     desaparece del Excel (sincronización pisada, hoja re-exportada): el pago sigue contando como confirmado
@@ -131,8 +139,12 @@ _Última actualización: 2026-10-28 (fases 0 a 5 construidas; adaptador real del
 
 17. **Feriados** (`FERIADOS`) para el cálculo de días hábiles: cargar el calendario argentino.
 
-18. **Días en PENDIENTE antes de escalar** (`REGLA_DIAS_PENDIENTE_MAX`, hoy 5) y **cadencia del
-    poll** (spec: cada hora en horario laboral).
+18. **Días en PENDIENTE antes de escalar** (`REGLA_DIAS_PENDIENTE_MAX`, hoy 5) y **horario del poll**
+    (hoy: cada hora en punto, lunes a viernes de 9 a 18, hora de Buenos Aires; `POLL_DIAS`, `POLL_HORAS`,
+    `ZONA_HORARIA`). Confirmar el horario laboral real de Tesorería.
+
+18b. **Chat del panel.** Responde sin LLM (consultas frecuentes por palabras clave), porque sus datos derivan del
+    Excel. Si se quisiera un chat con lenguaje libre, haría falta un modelo local o la aprobación de Seguridad.
 
 ## 🔵 Fuera de alcance (por ahora)
 

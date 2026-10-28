@@ -67,11 +67,24 @@ Cada paso es un checklist accionable. Las lecciones (`L#`) que aplican van anota
 
 ## Fase 6 — Servidor, scheduler y dashboard (`server/`)
 
-- [ ] `server/main.py` (FastAPI): `GET /dashboard`, `GET /api/*` (DB local), `POST /chat`, `GET /health`.
-- [ ] `server/scheduler.py` (APScheduler): **poll horario** de la cola del service desk; **re-verificación** de `PENDIENTE`; **escalado** de pendientes vencidos. Presupuesto de tiempo + idempotencia (L14).
-- [ ] `server/dashboard.html`: shell del panel; KPIs (aprobados / rechazados / duplicados / dudosos / pendientes / ilegibles) + tabla de casos con N° de ticket + panel de chat.
-- [ ] `server/auth.py`: gate SSO, `agent == "tesoreria"`, fail-open por `WF_SSO_SECRET`; `/api/*` y `/chat` detrás de la sesión.
-- [ ] `audit_events`: registrar cada veredicto/acción/write-back (append-only, falla con gracia).
+- [x] `server/main.py` (FastAPI): `GET /dashboard`, `GET /api/*` (DB local), `POST /chat`, `GET /health` (`?deep=1`).
+- [x] `server/scheduler.py` (APScheduler): **poll horario** de la cola del service desk; **re-verificación** de `PENDIENTE`; **escalado** de pendientes vencidos. Presupuesto de tiempo + idempotencia (L14).
+- [x] `server/dashboard.html`: shell del panel; KPIs (aprobados / rechazados / duplicados / dudosos / pendientes / ilegibles) + tabla de casos con N° de ticket + panel de chat.
+- [x] `server/auth.py`: gate SSO, `agent == "tesoreria"`; `/api/*` y `/chat` detrás de la sesión. **Cerrado por defecto** (ver nota).
+- [x] `audit_events`: registrar cada veredicto/acción/write-back (append-only, falla con gracia).
+
+> **Notas de la construcción (2026-10-28):**
+> - **Gate cerrado por defecto** en lugar del fail-open del KB: sin `WF_SSO_SECRET` el panel no abre, salvo
+>   `ALLOW_OPEN_ACCESS=1` (desarrollo). Es el criterio ya aplicado en el motor (bitácora) y aquí pesa más:
+>   el panel puede borrar una marca del Excel.
+> - **Chat sin LLM** (`server/chat.py`): las consultas tocan datos derivados del Excel, que no pueden ir a la nube.
+>   Reconoce consultas frecuentes (resumen, revisión, pendientes, conflictos, errores, ticket, próximo ciclo).
+> - **Resolución de CONFLICTO** desde el panel (`graph/conflictos.py`): *mantener* (queda imputado) o *liberar*
+>   (borra la marca del Excel —solo si cita ese ticket y tiene el formato del agente— y de la base local). Corre
+>   con el mismo bloqueo que el ciclo.
+> - **Scheduler dentro del servidor**: un solo proceso (`scripts/iniciar_servidor.py`); lun-vie 9-18 en la zona de
+>   `ZONA_HORARIA`, salta `FERIADOS`, una corrida a la vez. Cada corrida queda en la auditoría (`CICLO`).
+> - Acciones POST exigen `application/json` (defensa CSRF, también en modo abierto).
 
 ## Fase 7 — Empaquetado y despliegue on-prem
 

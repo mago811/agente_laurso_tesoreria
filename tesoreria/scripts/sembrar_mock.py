@@ -174,4 +174,4 @@ if __name__ == "__main__":
     carpeta = sembrar(destino)
     print(f"Mock sembrado: {len(ESCENARIOS)} tickets en {carpeta}")
     for e in ESCENARIOS:
-        print(f"  {e.ticket}  {e.caso:<34} → {e.esperado.value if e.esperado else 'sin comprobante'}")
+        print(f"  {e.ticket}  {e.caso:<34} -> {e.esperado.value if e.esperado else 'sin comprobante'}")

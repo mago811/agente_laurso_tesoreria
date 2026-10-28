@@ -74,8 +74,8 @@
   <div class="sub">datos → conector service desk → IA → matching/dedup → grafo → servidor → deploy → smoke</div>
 
   <div class="progwrap">
-    <div class="progtop"><span>Progreso del build</span><span>5 / 9 fases · 24 / 39 tareas</span></div>
-    <div class="bar"><i style="width:62%"></i></div>
+    <div class="progtop"><span>Progreso del build</span><span>6 / 9 fases · 28 / 39 tareas</span></div>
+    <div class="bar"><i style="width:72%"></i></div>
   </div>
 
   <h2 class="sec">Pipeline de fases</h2>
@@ -170,14 +170,14 @@
       </ul>
     </div>
 
-    <div class="phase">
+    <div class="phase ok">
       <h3><span class="pn">F6</span> Servidor + scheduler + panel</h3>
-      <div class="files">server/main.py · scheduler.py · dashboard.html · auth.py</div>
+      <div class="files">server/main.py · scheduler.py · dashboard.html · auth.py · chat.py · graph/conflictos.py</div>
       <ul>
-        <li>FastAPI: /dashboard, /api/*, /chat, /health</li>
-        <li class="lesson" data-l="L14">Scheduler: poll + re-verifica + escala; presupuesto + idempotencia</li>
-        <li>Panel: aprobados/rechazados/duplicados/dudosos/pendientes + N° ticket</li>
-        <li>Gate SSO (agent=="tesoreria"); audit_events append-only</li>
+        <li class="done">FastAPI: /dashboard, /api/*, /chat (local, sin LLM), /health?deep=1</li>
+        <li class="lesson done" data-l="L14">Scheduler: poll horario lun-vie 9-18 (zona AR), salta feriados; re-verifica + escala; presupuesto + bloqueo único</li>
+        <li class="done">Panel: aprobados/rechazados/duplicados/dudosos/pendientes/conflictos + tabla, ficha con auditoría y acción para resolver CONFLICTO</li>
+        <li class="done">Gate SSO (agent=="tesoreria"), cerrado por defecto; audit_events append-only (también cada corrida)</li>
       </ul>
     </div>
 

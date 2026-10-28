@@ -57,16 +57,24 @@ class Config:
     reglas: Reglas
     servicedesk_kind: str
     servicedesk_base_url: str
-    servicedesk_token: str
+    servicedesk_token: str = field(repr=False)
     servicedesk_queue: str
     runtime_dir: Path
     db_path: Path
+    extractor_kind: str
+    openai_api_key: str = field(repr=False)
     openai_model: str
+    # CBU/CVU/alias de las cuentas del propio tenant: nunca prueban la identidad del pagador.
+    cuentas_propias: frozenset[str]
     tenant_nombre: str
 
 
 def _env(nombre: str, default: str = "") -> str:
     return os.environ.get(nombre, default).strip()
+
+
+def _lista(texto: str) -> frozenset[str]:
+    return frozenset(v.strip() for v in texto.split(",") if v.strip())
 
 
 def _feriados(texto: str) -> frozenset[date]:
@@ -107,7 +115,10 @@ def cargar_config() -> Config:
         servicedesk_queue=_env("SERVICEDESK_QUEUE"),
         runtime_dir=runtime_dir,
         db_path=Path(_env("DB_PATH") or runtime_dir / "tesoreria.db"),
+        extractor_kind=_env("EXTRACTOR_KIND", "openai").lower(),
+        openai_api_key=_env("OPENAI_API_KEY"),
         openai_model=_env("OPENAI_MODEL", "gpt-4o"),
+        cuentas_propias=_lista(_env("CUENTAS_PROPIAS")),
         tenant_nombre=_env("TENANT_NOMBRE", "Garantizar"),
     )
 

@@ -74,8 +74,8 @@
   <div class="sub">datos → conector service desk → IA → matching/dedup → grafo → servidor → deploy → smoke</div>
 
   <div class="progwrap">
-    <div class="progtop"><span>Progreso del build</span><span>3 / 9 fases · 16 / 39 tareas</span></div>
-    <div class="bar"><i style="width:41%"></i></div>
+    <div class="progtop"><span>Progreso del build</span><span>4 / 9 fases · 20 / 39 tareas</span></div>
+    <div class="bar"><i style="width:51%"></i></div>
   </div>
 
   <h2 class="sec">Pipeline de fases</h2>
@@ -136,14 +136,14 @@
       </ul>
     </div>
 
-    <div class="phase">
+    <div class="phase ok">
       <h3><span class="pn">F3</span> Agentes LLM</h3>
-      <div class="files">ai_agents/*.py · prompts/*.txt</div>
+      <div class="files">ai_agents/extractor*.py · prompts/extractor.txt · servicedesk/motivos.py</div>
       <ul>
-        <li>extractor (visión): JSON + confidence por campo</li>
-        <li class="lesson" data-l="L7">Parseo regex + fallback; nunca json.loads directo</li>
-        <li class="lesson" data-l="L12">Los números los manda el extractor</li>
-        <li>Redactor de motivo del ticket (español de España, formal)</li>
+        <li class="done">extractor (visión, PDF/imagen): JSON + confidence por campo · interfaz + OpenAI + mock</li>
+        <li class="lesson done" data-l="L7">Parseo regex + fallback; nunca json.loads directo</li>
+        <li class="lesson done" data-l="L12">Los números los manda el extractor; el motivo los toma del código</li>
+        <li class="done">Motivo del ticket con plantillas deterministas (español de España, formal)</li>
       </ul>
     </div>
 

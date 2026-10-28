@@ -35,10 +35,14 @@ Cada paso es un checklist accionable. Las lecciones (`L#`) que aplican van anota
 
 ## Fase 3 — Agentes LLM (`ai_agents/` + `prompts/`)
 
-- [ ] `extractor.py` + `prompts/extractor.txt`: extractor con **visión** del comprobante → JSON + `confidence` por campo.
-  - [ ] Parseo **regex + fallback** (L7); nunca `json.loads` directo.
-  - [ ] Los **números los manda el extractor** (L12); el LLM no inventa importes.
-- [ ] `motivo.py` + `prompts/motivo.txt`: redactor del **motivo/comentario** del ticket (formal, español de España) a partir del veredicto.
+- [x] `extractor.py` + `prompts/extractor.txt`: extractor con **visión** del comprobante → JSON + `confidence` por campo.
+  Interfaz `ExtractorComprobante` + `OpenAIExtractor` (PDF como `file`, imagen como `image_url`) + `MockExtractor`
+  (desarrollo). Un fallo técnico es `ExtractorError` (reintento), nunca ILEGIBLE.
+  - [x] Parseo **regex + fallback** (L7); nunca `json.loads` directo.
+  - [x] Los **números los manda el extractor** (L12); el LLM no inventa importes.
+- [x] ~~`motivo.py` + `prompts/motivo.txt`~~ → `servicedesk/motivos.py`: **plantillas deterministas** (formal, español
+  de España). Cambio respecto del spec: con LLM habría que mandarle datos del movimiento del Excel, que nunca sale.
+- [x] `scripts/sembrar_mock.py`: comprobantes ficticios (PDF/PNG/JPG) + tickets simulados, uno por caso del smoke test.
 
 ## Fase 4 — Matching determinista + deduplicación (`matching/`)
 

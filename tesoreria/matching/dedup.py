@@ -18,6 +18,11 @@ def marca_control(ticket_id: str, cuando: date) -> str:
     return f"chequeado/imputado · ticket #{ticket_id} · {cuando.isoformat()}"
 
 
+def es_marca_del_agente(control: str) -> bool:
+    """True si la marca sigue el formato del agente (cita un ticket); False si es una marca manual."""
+    return bool(_RE_TICKET.search(control or ""))
+
+
 def ticket_de_marca(control: str) -> str | None:
     """Ticket citado en la marca; si la marca no sigue el formato, devuelve el texto crudo."""
     texto = (control or "").strip()

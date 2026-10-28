@@ -53,4 +53,6 @@ class ResultadoMatch:
     candidatos: list[Movimiento] = field(default_factory=list)
     confirmado_en_ticket: str | None = None
     diferencia: Decimal | None = None
+    # ILEGIBLE: campos mínimos ausentes o con confianza baja ("importe", "cbu_cuenta o contraparte").
+    faltan: list[str] = field(default_factory=list)
     detalle: str = ""

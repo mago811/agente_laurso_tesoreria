@@ -5,7 +5,7 @@ técnico. En el código, los puntos afectados llevan `[VERIFICAR]` / `[ABIERTO]`
 
 Prioridad: 🔴 bloqueante de producción · 🟠 seguridad · 🟡 negocio · 🔵 fuera de alcance.
 
-_Última actualización: 2026-10-27 (fases 0, 1, 2-mock y 4 construidas)._
+_Última actualización: 2026-10-28 (fases 0, 1, 2-mock, 3 y 4 construidas)._
 
 ---
 
@@ -29,6 +29,9 @@ _Última actualización: 2026-10-27 (fases 0, 1, 2-mock y 4 construidas)._
 3. **Estructura del Excel real** (sin datos: basta una plantilla vacía con los mismos encabezados):
    nombre de la hoja, fila de encabezado, nombres de las columnas de fecha / importe / contraparte /
    CBU / referencia. Tesorería debe **agregar una columna `Control Agente`** (exclusiva del agente).
+   Confirmar además que **CBU y contraparte del Excel son los del pagador** (cuenta de origen), que es lo
+   que el extractor lee del comprobante. Cargar en `CUENTAS_PROPIAS` las cuentas de Garantizar: si el
+   modelo lee por error la cuenta de destino, se descarta como identidad.
 
 4. **Fidelidad del write-back con openpyxl.** Al guardar, openpyxl reescribe el archivo completo:
    - Las celdas con **fórmulas pierden su valor calculado en caché** hasta que alguien abra y guarde
@@ -68,6 +71,12 @@ _Última actualización: 2026-10-27 (fases 0, 1, 2-mock y 4 construidas)._
 
 11. **Idioma de los comentarios en el ticket.** El spec dice español de España formal; el cliente es
     argentino. Confirmar si se mantiene España o se usa español rioplatense formal («usted», sin voseo).
+    Los textos están en `servicedesk/motivos.py` (plantillas, no LLM: ver plan Fase 3); cambiar la variante
+    es editar ese archivo. Validar también con Tesorería el contenido: el comentario lo lee el solicitante
+    y solo lleva importe, fechas y nº de ticket.
+
+11b. **ILEGIBLE: ¿rechazar o pedir reenvío?** Hoy el texto rechaza y pide abrir un nuevo pedido con un
+    comprobante legible. Alternativa del spec: comentar pidiendo reenvío y dejar el ticket abierto.
 
 12. **Signo de los movimientos** (`REGLA_SIGNO_MOVIMIENTO`, default `creditos`). Se asume que los
     comprobantes son **cobros** (créditos en el Excel): nunca se confirma contra un débito del mismo

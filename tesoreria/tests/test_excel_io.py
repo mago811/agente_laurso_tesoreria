@@ -40,7 +40,8 @@ def cfg_para(path, **kw) -> Config:
     datos = dict(
         excel_path=path, excel_hoja=None, excel_fila_encabezado=1, columnas=ColumnasExcel(), reglas=Reglas(),
         servicedesk_kind="mock", servicedesk_base_url="", servicedesk_token="", servicedesk_queue="",
-        runtime_dir=path.parent, db_path=path.parent / "t.db", openai_model="x", tenant_nombre="Test",
+        runtime_dir=path.parent, db_path=path.parent / "t.db", extractor_kind="mock", openai_api_key="",
+        openai_model="x", cuentas_propias=frozenset(), tenant_nombre="Test",
     )
     datos.update(kw)
     return Config(**datos)

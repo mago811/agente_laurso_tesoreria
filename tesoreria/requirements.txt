@@ -13,5 +13,6 @@ requests>=2.31
 pyjwt>=2.8
 itsdangerous>=2.1
 
-# Tests
+# Desarrollo: comprobantes ficticios (scripts/sembrar_mock.py) y tests
+pillow>=10.1
 pytest>=8.0

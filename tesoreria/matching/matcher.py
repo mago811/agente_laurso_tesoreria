@@ -116,7 +116,8 @@ def verificar(
 ) -> ResultadoMatch:
     faltan = datos_minimos(comprobante, reglas)
     if faltan:
-        return ResultadoMatch(Veredicto.ILEGIBLE, detalle="Faltan o no son legibles: " + ", ".join(faltan) + ".")
+        return ResultadoMatch(Veredicto.ILEGIBLE, faltan=faltan,
+                              detalle="Faltan o no son legibles: " + ", ".join(faltan) + ".")
 
     c = _solo_campos_confiables(comprobante, reglas)
     evaluaciones = [e for m in movimientos if (e := _evaluar(c, m, reglas)) is not None]

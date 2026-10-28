@@ -5,7 +5,7 @@ técnico. En el código, los puntos afectados llevan `[VERIFICAR]` / `[ABIERTO]`
 
 Prioridad: 🔴 bloqueante de producción · 🟠 seguridad · 🟡 negocio · 🔵 fuera de alcance.
 
-_Última actualización: 2026-10-28 (fases 0, 1, 2-mock, 3 y 4 construidas)._
+_Última actualización: 2026-10-28 (fases 0 a 5 construidas; adaptador real del service desk pendiente)._
 
 ---
 
@@ -36,7 +36,7 @@ _Última actualización: 2026-10-28 (fases 0, 1, 2-mock, 3 y 4 construidas)._
 4. **Fidelidad del write-back con openpyxl.** Al guardar, openpyxl reescribe el archivo completo:
    - Las celdas con **fórmulas pierden su valor calculado en caché** hasta que alguien abra y guarde
      el archivo en Excel → si la columna de importe o fecha son fórmulas, las lecturas siguientes las
-     verían vacías.
+     verían vacías, esas filas se omitirían y un pago real podría dar **NO_FIGURA** (rechazo indebido).
    - Puede perder **tablas dinámicas, gráficos, imágenes o validaciones** del libro.
    Validar con una copia de la estructura real antes de producción. Si hay pérdida, alternativa:
    escribir la marca en un **libro de control aparte** (o solo en la DB local) y dejar el Excel de
@@ -49,6 +49,11 @@ _Última actualización: 2026-10-28 (fases 0, 1, 2-mock, 3 y 4 construidas)._
 
 6. **Revisión de seguridad previa a producción**, comprometida en la respuesta a Seguridad
    (`docs/seguridad/`). Entregar código + documentación.
+
+4b. **`RUNTIME_DIR` fuera de carpetas sincronizadas.** La base local, los checkpoints y los comprobantes
+   descargados no deben vivir en OneDrive/SharePoint: la sincronización puede bloquear o corromper SQLite
+   y subiría los comprobantes a la nube. En la VM, `RUNTIME_DIR` apunta a una carpeta local (p. ej.
+   `C:\AgenteTesoreria\runtime`). (En desarrollo el repo está en OneDrive, pero con datos ficticios.)
 
 ## 🟠 Seguridad
 
@@ -98,6 +103,28 @@ _Última actualización: 2026-10-28 (fases 0, 1, 2-mock, 3 y 4 construidas)._
 15. **Dos pagos iguales, uno ya confirmado.** Si el comprobante coincide con un movimiento libre
     **y** con otro ya marcado (mismo importe y contraparte, sin referencia que los distinga), se
     escala como DUDOSO en lugar de aprobar. Decisión conservadora; confirmar.
+
+15b. **Casos que resuelve una persona** (escalados, o el ticket aprobado a mano). El agente no sabe qué fila
+    eligió Tesorería, así que **no marca el Excel**. Si se aprueba a mano, Tesorería debe escribir la marca en
+    `Control Agente` (cualquier texto sirve; ver §16) o el pago podría volver a confirmarse en otro ticket.
+    Alternativa en la Fase 6: acción "confirmar fila N" desde el panel.
+
+15c. **CONFLICTO.** Si el agente marcó el Excel y, antes de aprobar, una persona resolvió el ticket, el caso
+    queda en `CONFLICTO` en el panel: Tesorería decide si la marca se mantiene o se borra. Mientras tanto,
+    otro pedido por ese mismo pago se **escala** (no se rechaza como duplicado). Para liberar la marca hay
+    que borrarla del Excel **y** de la base local (acción del panel, Fase 6).
+
+15e. **Marca borrada en el Excel.** La base local guarda cada confirmación y la repone en memoria si la marca
+    desaparece del Excel (sincronización pisada, hoja re-exportada): el pago sigue contando como confirmado
+    y queda el evento `MARCA_AUSENTE_EN_EXCEL` en la auditoría. Consecuencia: borrar la marca a mano **no**
+    libera el movimiento.
+
+15f. **Ticket aprobado que vuelve a la cola.** No se re-aprueba ni se imputa otro comprobante a la misma
+    fila: se comenta y se escala a Tesorería.
+
+15d. **Tickets reabiertos.** Si un ticket rechazado vuelve a la cola de Tesorería (p. ej. el solicitante
+    adjunta otro comprobante), el agente lo procesa de nuevo desde cero. Confirmar que el flujo de la
+    plataforma funciona así (o si el reenvío crea un ticket nuevo).
 
 16. **Marca manual en la columna de control.** Cualquier valor no vacío cuenta como "ya confirmado".
     Si Tesorería escribe en esa columna a mano, el agente lo tomará como marca.

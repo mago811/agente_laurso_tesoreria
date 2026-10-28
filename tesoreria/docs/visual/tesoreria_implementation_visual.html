@@ -74,8 +74,8 @@
   <div class="sub">datos → conector service desk → IA → matching/dedup → grafo → servidor → deploy → smoke</div>
 
   <div class="progwrap">
-    <div class="progtop"><span>Progreso del build</span><span>4 / 9 fases · 20 / 39 tareas</span></div>
-    <div class="bar"><i style="width:51%"></i></div>
+    <div class="progtop"><span>Progreso del build</span><span>5 / 9 fases · 24 / 39 tareas</span></div>
+    <div class="bar"><i style="width:62%"></i></div>
   </div>
 
   <h2 class="sec">Pipeline de fases</h2>
@@ -159,14 +159,14 @@
       </ul>
     </div>
 
-    <div class="phase">
+    <div class="phase ok">
       <h3><span class="pn">F5</span> Grafo y flujo</h3>
-      <div class="files">graph/state.py · nodes.py · edges.py · graph.py</div>
+      <div class="files">graph/state.py · nodes.py · edges.py · graph.py · ciclo.py · data/db.py</div>
       <ul>
-        <li>state: ticket_id, confirmado_en_ticket, accion, motivo + Status</li>
-        <li>nodos: tomar · extracción · dedup · matching · aprobar/rechazar/escalar</li>
-        <li class="lesson" data-l="L14">Marca el movimiento <b>antes</b> de transicionar (idempotencia)</li>
-        <li class="lesson" data-l="L13">Transición con candado optimista (no pisa al humano)</li>
+        <li class="done">state: ticket_id, confirmado_en_ticket, accion, motivo + Status · checkpointer SQLite por ticket</li>
+        <li class="done lesson" data-l="L8">nodos: tomar · extracción · matching (con dedup) · write-back · aprobar/rechazar/escalar/esperar · entrada condicional</li>
+        <li class="lesson done" data-l="L14">Marca el movimiento <b>antes</b> de transicionar (idempotencia)</li>
+        <li class="lesson done" data-l="L13">Transición con candado optimista (no pisa al humano)</li>
       </ul>
     </div>
 

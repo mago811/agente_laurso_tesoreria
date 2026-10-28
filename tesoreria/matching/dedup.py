@@ -7,11 +7,13 @@ exclusiva del agente).
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import date
 
 from matching.modelos import Movimiento
+from matching.normalizar import normalizar_referencia, normalizar_texto
 
-_RE_TICKET = re.compile(r"ticket\s*#\s*([A-Za-z0-9_-]+)", re.IGNORECASE)
+_RE_TICKET = re.compile(r"ticket\s*#\s*([\w./-]*\w)", re.IGNORECASE)
 
 
 def marca_control(ticket_id: str, cuando: date) -> str:
@@ -50,3 +52,31 @@ def separar_por_marca(
         else:
             ajenos.append(mov)
     return propios, libres, ajenos
+
+
+def _clave(m: Movimiento) -> tuple:
+    return (m.fecha, m.importe, normalizar_referencia(m.referencia), normalizar_texto(m.contraparte))
+
+
+def aplicar_confirmaciones_registradas(
+    movimientos: list[Movimiento], registradas: list[tuple[str, Movimiento, date]]
+) -> tuple[list[Movimiento], set[int]]:
+    """Repone en memoria las marcas que faltan en el Excel pero constan en la base local.
+
+    `registradas` = (ticket, movimiento confirmado, fecha de confirmación). Si ninguna fila cita ese ticket
+    (la marca se borró, se pisó en una sincronización o se re-exportó la hoja), se marca la primera fila
+    libre con los mismos datos. Devuelve los movimientos y las filas repuestas (para auditar).
+    """
+    citados = {ticket_de_marca(m.control) for m in movimientos if m.marcado}
+    resultado = list(movimientos)
+    repuestas: set[int] = set()
+    for ticket, confirmado, cuando in registradas:
+        if ticket in citados:
+            continue
+        clave = _clave(confirmado)
+        for i, m in enumerate(resultado):
+            if not m.marcado and _clave(m) == clave:
+                resultado[i] = replace(m, control=marca_control(ticket, cuando))
+                repuestas.add(m.fila)
+                break
+    return resultado, repuestas

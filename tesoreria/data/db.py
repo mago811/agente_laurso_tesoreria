@@ -1,0 +1,137 @@
+"""Base local (SQLite): espejo consultable de los casos, auditoría append-only y espejo de confirmaciones.
+
+El estado vivo de cada caso está en el checkpointer de LangGraph; estas tablas son lo que leen el
+dashboard y la auditoría. Escribir aquí nunca rompe el flujo: un fallo se registra en el log y sigue.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import sqlite3
+from collections.abc import Collection
+from datetime import date, datetime
+from decimal import Decimal
+from pathlib import Path
+
+from matching.modelos import Movimiento
+
+log = logging.getLogger(__name__)
+
+_SQL = Path(__file__).resolve().parent.parent / "scripts" / "create_tables.sql"
+_COLUMNAS_CASO = (
+    "thread_id", "ticket_id", "ticket_url", "solicitante", "recibido_en", "estado", "veredicto", "accion",
+    "motivo", "comprobante_json", "movimiento_fila", "confirmado_en_ticket", "writeback_ok", "reintentos",
+    "resuelto_por",
+)
+# Columnas añadidas después de la primera versión del esquema: se agregan a bases ya creadas.
+_MIGRACIONES = {"casos": {"resuelto_por": "TEXT"}}
+
+
+def _ahora() -> str:
+    return datetime.now().isoformat(timespec="seconds")
+
+
+class Repositorio:
+    def __init__(self, db_path: Path):
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        with self._con() as con:
+            con.executescript(_SQL.read_text(encoding="utf-8"))
+            for tabla, columnas in _MIGRACIONES.items():
+                existentes = {f["name"] for f in con.execute(f"PRAGMA table_info({tabla})")}
+                for columna, tipo in columnas.items():
+                    if columna not in existentes:
+                        con.execute(f"ALTER TABLE {tabla} ADD COLUMN {columna} {tipo}")
+
+    def _con(self) -> sqlite3.Connection:
+        con = sqlite3.connect(self.db_path, timeout=10)
+        con.row_factory = sqlite3.Row
+        return con
+
+    def guardar_caso(self, caso: dict) -> None:
+        """Upsert del espejo del caso a partir del estado del grafo."""
+        fila = {
+            "thread_id": caso["thread_id"],
+            "ticket_id": caso["ticket_id"],
+            "ticket_url": caso.get("ticket_url"),
+            "solicitante": caso.get("solicitante"),
+            "recibido_en": caso.get("recibido_en") or _ahora(),
+            "estado": caso.get("estado"),
+            "veredicto": caso.get("veredicto"),
+            "accion": caso.get("accion"),
+            "motivo": caso.get("motivo"),
+            "comprobante_json": json.dumps(caso["comprobante"], ensure_ascii=False) if caso.get("comprobante") else None,
+            "movimiento_fila": (caso.get("movimiento_match") or {}).get("fila"),
+            "confirmado_en_ticket": caso.get("confirmado_en_ticket"),
+            "writeback_ok": int(bool(caso.get("writeback_ok"))),
+            "reintentos": caso.get("reintentos", 0),
+            "resuelto_por": caso.get("resuelto_por"),
+        }
+        columnas = ", ".join(_COLUMNAS_CASO)
+        marcadores = ", ".join(f":{c}" for c in _COLUMNAS_CASO)
+        actualizar = ", ".join(f"{c} = excluded.{c}" for c in _COLUMNAS_CASO if c != "ticket_id")
+        try:
+            with self._con() as con:
+                con.execute(
+                    f"INSERT INTO casos ({columnas}) VALUES ({marcadores}) "
+                    f"ON CONFLICT(ticket_id) DO UPDATE SET {actualizar}, actualizado_en = :ahora",
+                    {**fila, "ahora": _ahora()},
+                )
+        except sqlite3.Error:
+            log.exception("No se pudo guardar el caso %s en la base local", caso.get("ticket_id"))
+
+    def actualizar_estado(self, ticket_id: str, estado: str) -> None:
+        try:
+            with self._con() as con:
+                con.execute("UPDATE casos SET estado = ?, actualizado_en = ? WHERE ticket_id = ?", (estado, _ahora(), ticket_id))
+        except sqlite3.Error:
+            log.exception("No se pudo actualizar el estado del caso %s", ticket_id)
+
+    def caso(self, ticket_id: str) -> dict | None:
+        with self._con() as con:
+            fila = con.execute("SELECT * FROM casos WHERE ticket_id = ?", (ticket_id,)).fetchone()
+        return dict(fila) if fila else None
+
+    def casos_en_estados(self, estados: Collection[str]) -> list[dict]:
+        marcadores = ", ".join("?" for _ in estados)
+        with self._con() as con:
+            filas = con.execute(f"SELECT * FROM casos WHERE estado IN ({marcadores}) ORDER BY recibido_en", tuple(estados))
+            return [dict(f) for f in filas]
+
+    def auditar(self, ticket_id: str | None, evento: str, detalle: dict | None = None, thread_id: str | None = None) -> None:
+        try:
+            with self._con() as con:
+                con.execute(
+                    "INSERT INTO audit_events (thread_id, ticket_id, evento, detalle_json) VALUES (?, ?, ?, ?)",
+                    (thread_id, ticket_id, evento, json.dumps(detalle, ensure_ascii=False, default=str) if detalle else None),
+                )
+        except sqlite3.Error:
+            log.exception("No se pudo registrar el evento de auditoría %s (%s)", evento, ticket_id)
+
+    def eventos(self, ticket_id: str) -> list[dict]:
+        with self._con() as con:
+            filas = con.execute("SELECT * FROM audit_events WHERE ticket_id = ? ORDER BY id", (ticket_id,))
+            return [dict(f) for f in filas]
+
+    def registrar_confirmacion(self, ticket_id: str, mov: Movimiento) -> None:
+        try:
+            with self._con() as con:
+                con.execute(
+                    "INSERT OR IGNORE INTO confirmaciones (ticket_id, fila, fecha, importe, contraparte, referencia) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (ticket_id, mov.fila, mov.fecha.isoformat(), str(mov.importe), mov.contraparte, mov.referencia),
+                )
+        except sqlite3.Error:
+            log.exception("No se pudo espejar la confirmación del ticket %s", ticket_id)
+
+    def confirmaciones(self) -> list[tuple[str, Movimiento, date]]:
+        """Confirmaciones registradas, para reponer marcas que falten en el Excel (dedup de respaldo)."""
+        with self._con() as con:
+            filas = con.execute("SELECT * FROM confirmaciones ORDER BY confirmado_en").fetchall()
+        return [
+            (f["ticket_id"],
+             Movimiento(fila=f["fila"], fecha=date.fromisoformat(f["fecha"]), importe=Decimal(f["importe"]),
+                        contraparte=f["contraparte"] or "", referencia=f["referencia"] or ""),
+             date.fromisoformat(f["confirmado_en"][:10]))
+            for f in filas
+        ]

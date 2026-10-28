@@ -6,7 +6,8 @@ Escribe solo en `<runtime>/mock/` y `<runtime>/mock_servicedesk/` (nunca en EXCE
 - `mock_servicedesk/tickets.json`               → un ticket abierto por caso del smoke test (plan, Fase 8)
 - `mock/comprobantes_mock.json`                 → "respuesta del LLM" por huella, para EXTRACTOR_KIND=mock
 
-Re-ejecutarlo deja todo en el estado inicial (borra comentarios, transiciones y marcas del Excel mock).
+Re-ejecutarlo deja todo en el estado inicial: borra comentarios, transiciones, marcas del Excel mock y la
+base local de desarrollo (`<runtime>/tesoreria.db`, `<runtime>/checkpoints.db`; nunca otra DB_PATH).
 
 Uso:  python scripts/sembrar_mock.py [runtime_dir]
 """
@@ -119,10 +120,15 @@ def _respuesta_llm(e: Escenario) -> str:
 def sembrar(runtime_dir: Path, tenant: str = "Garantizar") -> Path:
     runtime_dir = Path(runtime_dir)
     carpeta_sd = runtime_dir / "mock_servicedesk"
-    if carpeta_sd.exists():
-        shutil.rmtree(carpeta_sd)
-    carpeta_sd.mkdir(parents=True)
+    carpeta_sd.mkdir(parents=True, exist_ok=True)
+    for viejo in carpeta_sd.iterdir():  # vaciar sin borrar la carpeta: OneDrive/antivirus pueden retenerla
+        if viejo.is_dir():
+            shutil.rmtree(viejo)
+        else:
+            viejo.unlink()
     generar_excel(runtime_dir / "mock" / "movimientos_mock.xlsx")
+    for base in ("tesoreria.db", "checkpoints.db"):
+        (runtime_dir / base).unlink(missing_ok=True)
 
     tickets, registro = [], {}
     for e in ESCENARIOS:

@@ -176,7 +176,13 @@ class OpenAIExtractor(ExtractorComprobante):
             )
         except OpenAIError as e:
             raise ExtractorError(f"Fallo al llamar al modelo de extracción: {type(e).__name__}") from e
-        return parsear_respuesta(respuesta.choices[0].message.content or "")
+        eleccion = respuesta.choices[0]
+        contenido = (eleccion.message.content or "").strip()
+        # Respuesta vacía, cortada, filtrada o rehusada = fallo del modelo, no comprobante ilegible:
+        # se reintenta en vez de rechazar el pedido.
+        if not contenido or eleccion.finish_reason != "stop" or getattr(eleccion.message, "refusal", None):
+            raise ExtractorError(f"Respuesta del modelo no utilizable (finish_reason={eleccion.finish_reason!r}).")
+        return parsear_respuesta(contenido)
 
 
 def crear_extractor(cfg: Config) -> ExtractorComprobante:

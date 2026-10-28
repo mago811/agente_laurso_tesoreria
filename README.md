@@ -15,7 +15,8 @@ empresa y al LLM solo van los campos de un comprobante por caso.
 | F0 Bootstrap · F1 Excel (lectura + write-back) · F4 Matching + dedup | ✅ con tests |
 | F2 Conector service desk | ✅ interfaz + adaptador mock · ⏳ adaptador real (plataforma por confirmar) |
 | F3 Extractor del comprobante + motivos del ticket | ✅ OpenAI + mock, con tests · ⏳ prueba con el modelo real |
-| F5 Grafo · F6 Servidor/scheduler/panel · F7 Servicio Windows · F8 Smoke | ⏳ |
+| F5 Grafo + ciclo de poll (checkpointer SQLite, idempotencia L13/L14, reconciliación) | ✅ con tests |
+| F6 Servidor/scheduler/panel · F7 Servicio Windows · F8 Smoke | ⏳ |
 
 ## Estructura
 
@@ -26,7 +27,8 @@ tesoreria/
 ├── matching/              normalizadores, días hábiles, dedup y matcher (Decimal, determinista)
 ├── servicedesk/           interfaz del conector + adapters/ (mock; real por confirmar) + motivos.py
 ├── ai_agents/ prompts/    extractor del comprobante (OpenAI con visión / mock de desarrollo)
-├── graph/                 flujo LangGraph (F5)
+├── graph/                 flujo LangGraph + ciclo de poll (ciclo.py)
+├── data/db.py             base local: espejo de casos, auditoría, confirmaciones
 ├── server/                FastAPI + scheduler + dashboard (F6)
 ├── scripts/               create_tables.sql, sembrar_mock.py (Excel + comprobantes + tickets ficticios)
 └── tests/
@@ -40,6 +42,7 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 copy .env.example .env                       # en desarrollo: EXTRACTOR_KIND=mock; sin EXCEL_PATH usa el Excel mock
 .venv\Scripts\python scripts\sembrar_mock.py  # Excel, comprobantes y 9 tickets ficticios (re-ejecutar = reset)
+.venv\Scripts\python scripts\correr_ciclo.py # una corrida del poll sobre los tickets simulados
 .venv\Scripts\python -m pytest
 ```
 

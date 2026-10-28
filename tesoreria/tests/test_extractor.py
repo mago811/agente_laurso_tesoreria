@@ -77,16 +77,17 @@ def test_textos_se_limpian_y_truncan():
 # --- Adaptador OpenAI con cliente falso (sin red ni clave) ---------------------------------------------
 
 class ClienteFalso:
-    def __init__(self, contenido=RESPUESTA_OK, error=None):
+    def __init__(self, contenido=RESPUESTA_OK, error=None, finish_reason="stop", refusal=None):
         self.llamadas = []
-        self.contenido, self.error = contenido, error
+        self.contenido, self.error, self.finish_reason, self.refusal = contenido, error, finish_reason, refusal
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
 
     def _create(self, **kw):
         self.llamadas.append(kw)
         if self.error:
             raise self.error
-        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=self.contenido))])
+        mensaje = SimpleNamespace(content=self.contenido, refusal=self.refusal)
+        return SimpleNamespace(choices=[SimpleNamespace(message=mensaje, finish_reason=self.finish_reason)])
 
 
 def _parte_usuario(llamada):
@@ -120,6 +121,20 @@ def test_fallo_de_api_es_error_tecnico_no_ilegible(tmp_path):
     error = APIConnectionError(request=SimpleNamespace(method="POST", url="https://api.openai.com"))
     with pytest.raises(ExtractorError):
         OpenAIExtractor("sk-test", "gpt-4o", cliente=ClienteFalso(error=error)).extraer(png)
+
+
+@pytest.mark.parametrize("cliente", [
+    ClienteFalso(contenido=""),
+    ClienteFalso(contenido=None),
+    ClienteFalso(finish_reason="length"),
+    ClienteFalso(finish_reason="content_filter"),
+    ClienteFalso(contenido=None, refusal="No puedo ayudar con eso."),
+], ids=["vacia", "none", "cortada", "filtrada", "rehusada"])
+def test_respuesta_no_utilizable_del_modelo_es_error_tecnico_no_ilegible(tmp_path, cliente):
+    png = tmp_path / "comp.png"
+    png.write_bytes(b"\x89PNG")
+    with pytest.raises(ExtractorError, match="no utilizable"):
+        OpenAIExtractor("sk-test", "gpt-4o", cliente=cliente).extraer(png)
 
 
 def test_rechaza_tipos_no_soportados_inexistentes_y_enormes(tmp_path, monkeypatch):

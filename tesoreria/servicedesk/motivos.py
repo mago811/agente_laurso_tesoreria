@@ -124,3 +124,19 @@ def motivo_sin_comprobante() -> str:
 def motivo_pendiente_vencido(dias_habiles: int) -> str:
     return _firmar(f"El pago sigue sin figurar en los movimientos de Tesorería después de {dias_habiles} días "
                    f"hábiles. Se ha derivado a Tesorería para su revisión manual.")
+
+
+def motivo_error_tecnico() -> str:
+    return _firmar("No ha sido posible procesar automáticamente este pedido tras varios intentos. Se ha derivado "
+                   "a Tesorería para su revisión manual.")
+
+
+def motivo_imputado_en_revision() -> str:
+    """El movimiento está marcado por un pedido cuya resolución quedó en conflicto (revisión de Tesorería)."""
+    return _firmar("El pago figura imputado a otro pedido cuya resolución está pendiente de revisión. Se ha "
+                   "derivado a Tesorería, que resolverá el pedido.")
+
+
+def motivo_reabierto_ya_aprobado() -> str:
+    return _firmar("Este pedido ya se aprobó anteriormente tras verificar el pago. Se ha derivado a Tesorería "
+                   "para que revise el motivo de la reapertura.")

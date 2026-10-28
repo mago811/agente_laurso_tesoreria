@@ -9,7 +9,10 @@ from matching.modelos import Comprobante, Movimiento, ResultadoMatch, Veredicto
 from servicedesk.motivos import (
     FIRMA,
     formatear_importe,
+    motivo_error_tecnico,
+    motivo_imputado_en_revision,
     motivo_pendiente_vencido,
+    motivo_reabierto_ya_aprobado,
     motivo_sin_comprobante,
     redactar_motivo,
 )
@@ -79,7 +82,8 @@ def test_no_filtra_datos_de_otros_movimientos_ni_texto_del_comprobante():
 
 
 @pytest.mark.parametrize("texto", [redactar_motivo(r, COMP) for r in TODOS]
-                         + [motivo_sin_comprobante(), motivo_pendiente_vencido(5)])
+                         + [motivo_sin_comprobante(), motivo_pendiente_vencido(5), motivo_error_tecnico(),
+                            motivo_imputado_en_revision(), motivo_reabierto_ya_aprobado()])
 def test_todos_los_textos_formales_sin_voseo_y_firmados(texto):
     assert not _VOSEO.search(texto)
     assert texto.endswith(FIRMA)

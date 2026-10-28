@@ -54,10 +54,16 @@ Cada paso es un checklist accionable. Las lecciones (`L#`) que aplican van anota
 
 ## Fase 5 — Grafo y flujo (`graph/`)
 
-- [ ] `state.py`: `TypedDict` del caso (con `ticket_id`, `confirmado_en_ticket`, `accion`, `motivo`) + enum `Status` (§2 del spec).
-- [ ] `nodes.py`: `tomar_pedido`, `extracción`, `dedup`, `matching`, `decisión`, `aprobar`, `rechazar`, `escalar`, `esperar`, `write_back`.
-- [ ] `edges.py`: router de veredicto → acción. Punto de entrada por poll; re-entrada de `PENDIENTE`/`ESCALADO` en corridas siguientes.
-- [ ] `graph.py`: ensamblado + checkpointer local. **Idempotencia (L13/L14):** marcar el movimiento **antes** de transicionar a Aprobado; transición con candado optimista para no pisar resoluciones humanas.
+- [x] `state.py`: `TypedDict` del caso (con `ticket_id`, `confirmado_en_ticket`, `accion`, `motivo`) + enum `Status` (§2 del spec).
+  Estados en reposo añadidos: `ESPERANDO_COMPROBANTE`, `CONFLICTO` (Excel marcado pero un humano resolvió el ticket), `ERROR` (reintento).
+- [x] `nodes.py`: `tomar_pedido`, `extraer`, `verificar` (matching con dedup por marca), `write_back`, `aprobar`, `rechazar`, `escalar`, `esperar`, `pedir_comprobante`, `registrar_error`.
+  Un fallo técnico deja el caso en `ERROR` y se reintenta; tras 5 fallos del caso, escala (los del Excel no cuentan: son del sistema).
+- [x] `edges.py`: router de veredicto → acción. Punto de entrada condicional (L8) según el estado persistido: nuevo → tomar; `PENDIENTE` → re-verificar; `ESCALADO`/`CONFLICTO` → no se toca.
+- [x] `graph.py`: ensamblado + checkpointer SQLite (`runtime/checkpoints.db`). **Idempotencia (L13/L14):** marcar el movimiento **antes** de transicionar a Aprobado; transición con candado optimista para no pisar resoluciones humanas.
+- [x] `ciclo.py`: una corrida del poll (presupuesto de tiempo, reconciliación de casos resueltos fuera del agente, reapertura de tickets que vuelven a la cola) + `data/db.py` (espejo de casos, auditoría, confirmaciones) + `scripts/correr_ciclo.py`.
+  Bloqueo de archivo (`runtime/ciclo.lock`): una sola corrida por máquina. Dedup de respaldo: las confirmaciones
+  de la base local reponen marcas borradas del Excel. Revisión independiente aplicada (marca huérfana → CONFLICTO,
+  respuesta vacía del modelo → reintento, ticket ilegible → reintento, aprobado reabierto → escala).
 
 ## Fase 6 — Servidor, scheduler y dashboard (`server/`)
 

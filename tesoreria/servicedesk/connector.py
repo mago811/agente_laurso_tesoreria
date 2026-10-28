@@ -44,6 +44,10 @@ def es_comprobante(adjunto: Adjunto) -> bool:
 
 
 class ServiceDeskConnector(ABC):
+    # Estados de la plataforma que significan "pendiente de Tesorería": los únicos desde los que el agente
+    # transiciona (candado optimista, L13). Cada adaptador los fija según el mapeo de estados (NOTES §1).
+    estados_pendientes: frozenset[str] = frozenset()
+
     @abstractmethod
     def listar_pedidos_nuevos(self) -> list[Ticket]:
         """Tickets abiertos de la cola de tesorería, pendientes de resolución."""

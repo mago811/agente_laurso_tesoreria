@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS casos (
     confirmado_en_ticket TEXT,
     writeback_ok         INTEGER NOT NULL DEFAULT 0,
     reintentos           INTEGER NOT NULL DEFAULT 0,
+    resuelto_por         TEXT,                      -- agente | humano | externo
     creado_en            TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime')),
     actualizado_en       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
 );

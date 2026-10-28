@@ -21,6 +21,8 @@ ESTADOS_RESULTADO = {Accion.APROBAR: "Aprobado", Accion.RECHAZAR: "Rechazado"}
 
 
 class MockServiceDesk(ServiceDeskConnector):
+    estados_pendientes = frozenset({ESTADO_ABIERTO})
+
     def __init__(self, carpeta: Path):
         self.carpeta = Path(carpeta)
         self.archivo = self.carpeta / "tickets.json"
@@ -51,7 +53,7 @@ class MockServiceDesk(ServiceDeskConnector):
         )
 
     def listar_pedidos_nuevos(self) -> list[Ticket]:
-        return [self._a_ticket(t) for t in self._cargar()["tickets"] if t["estado"] == ESTADO_ABIERTO]
+        return [self._a_ticket(t) for t in self._cargar()["tickets"] if t["estado"] in self.estados_pendientes]
 
     def obtener_ticket(self, ticket_id: str) -> Ticket | None:
         t = self._buscar(self._cargar(), ticket_id)

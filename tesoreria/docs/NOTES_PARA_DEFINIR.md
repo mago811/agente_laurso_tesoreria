@@ -69,6 +69,8 @@ _Última actualización: 2026-10-28 (fases 0 a 6 construidas; adaptador real del
    - El gate está **cerrado por defecto**: sin `WF_SSO_SECRET` no entra nadie (salvo `DASHBOARD_TOKEN`).
      Con el portal on-prem: `WF_SSO_SECRET` compartido con el portal, `AGENT_SESSION_SECRET` propio, ambos de
      **32 caracteres o más** y aleatorios. En el portal, el `base_url` del agente apunta a `<host>/sso`.
+   - `WF_ALLOWED_CLIENTS` es **obligatoria** (id de Garantizar en el portal): con la lista vacía no entra nadie.
+     Evita que el pase del agente de tesorería de otro cliente del portal abra este panel. Pedir el id exacto.
    - La cookie de sesión es `secure` (solo viaja por HTTPS). Si se elige (a) sin HTTPS, hay que poner
      `SESSION_COOKIE_SECURE=0`, aceptando que la sesión viaje sin cifrar por la LAN. Recomendado: (b).
    - `ALLOW_OPEN_ACCESS` **nunca** en la VM.

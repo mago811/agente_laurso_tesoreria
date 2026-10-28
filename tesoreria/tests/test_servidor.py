@@ -42,10 +42,11 @@ def pase(secreto=SECRETO, **claims):
 
 @pytest.fixture
 def gate(monkeypatch):
-    for nombre in ("ALLOW_OPEN_ACCESS", "DASHBOARD_TOKEN", "WF_ALLOWED_CLIENTS", "SESSION_COOKIE_SECURE"):
+    for nombre in ("ALLOW_OPEN_ACCESS", "DASHBOARD_TOKEN", "SESSION_COOKIE_SECURE"):
         monkeypatch.delenv(nombre, raising=False)
     monkeypatch.setenv("WF_SSO_SECRET", SECRETO)
     monkeypatch.setenv("AGENT_SESSION_SECRET", SESION)
+    monkeypatch.setenv("WF_ALLOWED_CLIENTS", "garantizar")
     return monkeypatch
 
 
@@ -96,6 +97,19 @@ def test_cliente_no_permitido(cliente, gate):
     gate.setenv("WF_ALLOWED_CLIENTS", "garantizar, laurso")
     assert entrar(cliente, pase(client="otro")).headers["location"] == "/acceso-denegado"
     assert entrar(cliente, pase(client="laurso")).headers["location"] == "/dashboard"
+
+
+def test_sin_lista_de_clientes_no_entra_nadie(cliente, gate):
+    # Un pase legítimo del agente "tesoreria" de otro cliente del portal no debe abrir este panel.
+    gate.delenv("WF_ALLOWED_CLIENTS")
+    assert entrar(cliente).headers["location"] == "/acceso-denegado"
+
+
+def test_quitar_un_cliente_corta_sus_sesiones_abiertas(cliente, gate):
+    entrar(cliente)
+    assert cliente.get("/api/kpis").status_code == 200
+    gate.setenv("WF_ALLOWED_CLIENTS", "laurso")
+    assert cliente.get("/api/kpis").status_code == 401
 
 
 def test_cookie_falsificada_no_entra(cliente):

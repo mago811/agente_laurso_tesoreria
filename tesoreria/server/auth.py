@@ -2,7 +2,7 @@
 
 El portal autentica a la persona y, si tiene derecho a este agente, redirige a `/sso?wf_token=…` con un JWT
 HS256 de vida corta firmado con `WF_SSO_SECRET`. Aquí se valida (firma + `agent == "tesoreria"` + cliente
-en `WF_ALLOWED_CLIENTS`) y se abre la sesión propia del agente: cookie httpOnly firmada con
+en `WF_ALLOWED_CLIENTS`, obligatoria) y se abre la sesión propia del agente: cookie httpOnly firmada con
 `AGENT_SESSION_SECRET`. `/api/*` y `/chat` van detrás de la misma sesión o de `DASHBOARD_TOKEN` (Bearer).
 
 Cerrado por defecto: sin `WF_SSO_SECRET` no entra nadie, salvo `ALLOW_OPEN_ACCESS=1` (solo desarrollo).
@@ -45,14 +45,27 @@ def _serializador() -> URLSafeTimedSerializer | None:
     return URLSafeTimedSerializer(secreto, salt="tesoreria-sesion") if secreto else None
 
 
+def _clientes_permitidos() -> frozenset[str]:
+    return frozenset(c.strip() for c in _env("WF_ALLOWED_CLIENTS").split(",") if c.strip())
+
+
+def _cliente_permitido(cliente) -> bool:
+    """Obligatorio con el gate activo: el slug "tesoreria" puede existir en otros clientes del portal y un pase
+    suyo, firmado con el mismo secreto, no debe abrir este panel. Lista vacía = no entra nadie."""
+    permitidos = _clientes_permitidos()
+    if not permitidos:
+        log.error("Gate SSO activo sin WF_ALLOWED_CLIENTS: se rechaza todo acceso por pase.")
+        return False
+    return cliente in permitidos
+
+
 def verificar_pase(token: str) -> dict:
     """Valida el pase del portal. Lanza si está vencido, mal firmado, es de otro agente o de otro cliente."""
     datos = jwt.decode(token, _env("WF_SSO_SECRET"), algorithms=["HS256"], leeway=60,
                        options={"require": ["exp"]})
     if datos.get("agent") != AGENT_ID:
         raise PermissionError("pase de otro agente")
-    permitidos = {c.strip() for c in _env("WF_ALLOWED_CLIENTS").split(",") if c.strip()}
-    if permitidos and datos.get("client") not in permitidos:
+    if not _cliente_permitido(datos.get("client")):
         raise PermissionError("cliente no permitido")
     return datos
 
@@ -72,9 +85,11 @@ def _leer_sesion(request: Request) -> dict | None:
         log.error("Gate SSO activo sin AGENT_SESSION_SECRET: se rechazan todas las sesiones.")
         return None
     try:
-        return serializador.loads(crudo, max_age=DURACION_SESION_S)
+        sesion = serializador.loads(crudo, max_age=DURACION_SESION_S)
     except BadSignature:  # incluye SignatureExpired
         return None
+    # Se revalida en cada request: quitar un cliente de la lista corta también sus sesiones abiertas.
+    return sesion if _cliente_permitido(sesion.get("client")) else None
 
 
 def _bearer_valido(request: Request) -> bool:

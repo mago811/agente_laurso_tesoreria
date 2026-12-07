@@ -5,7 +5,7 @@ técnico. En el código, los puntos afectados llevan `[VERIFICAR]` / `[ABIERTO]`
 
 Prioridad: 🔴 bloqueante de producción · 🟠 seguridad · 🟡 negocio · 🔵 fuera de alcance.
 
-_Última actualización: 2026-12-07 (propuesta de diseño de eCheqs y sus preguntas abiertas; ver §eCheqs)._
+_Última actualización: 2026-12-07 (diseño de eCheqs definido; ver §eCheqs y §14)._
 
 ---
 
@@ -29,22 +29,22 @@ _Última actualización: 2026-12-07 (propuesta de diseño de eCheqs y sus pregun
 
 ---
 
-## eCheqs — preguntas abiertas del diseño (2026-12-07)
+## eCheqs — decisiones y pendientes del diseño (2026-12-07)
 
-Propuesta completa en [`docs/diseno/echeqs.md`](diseno/echeqs.md) (sin código todavía; se implementa con OK).
+Diseño aprobado en [`docs/diseno/echeqs.md`](diseno/echeqs.md), listo para implementar desde el adaptador `mock`.
 
-- 🔴 **Fuente de la cartera:** ¿InterAPIs la devuelve? Si no: ¿export de la banca online (qué formato) o
-  botón «Recibido en cartera» en el panel como puente? Mientras tanto se desarrolla contra un adaptador mock.
-- 🟡 **Qué número trae el comprobante** que adjunta el cliente: ¿nº de cheque, id de eCheq (COELSA), ambos?
-  Pedir 2 o 3 capturas de ejemplo con los datos tapados o ficticios.
-- 🟡 **Repudiado / anulado antes de aprobar:** la propuesta es escalar (DUDOSO), no rechazar directo. `[VERIFICAR]`
-- 🟡 **Cheques en papel:** ¿siguen llegando? Propuesta: escalar siempre. `[VERIFICAR]`
-- 🟡 **Frescura de la cartera:** un «no figura» firme exige que la cartera esté actualizada hasta la emisión /
-  creación del ticket + 1 día hábil. `[VERIFICAR]`
-- 🟡 **Estados que cuentan como «recibido»:** default `EMITIDO-PENDIENTE`, `ACTIVO`, `ACTIVO-PENDIENTE`,
-  `CUSTODIA`, `DEPOSITADO`, `PAGADO`, `ENDOSADO`; los nombres exactos dependen de la fuente. `[VERIFICAR]`
-- 🟠 **Seguridad:** la cartera es una fuente nueva de datos financieros (queda en la VM, no va al LLM).
-  Informarlo junto con el cambio a servicio de Windows (§7).
+**Definido el 2026-12-07:**
+- **Fuente inicial:** desarrollar contra el adaptador `mock` mientras se confirma con Interbanking si InterAPIs devuelve la cartera.
+- **Comprobante eCheq:** trae número de eCheq, CUIT emisor, importe y fecha; a veces trae `id_echeq` (opcional para corroborar/desempatar).
+- **Repudiado / anulado antes de aprobar:** escalar a Tesorería (`DUDOSO`), no rechazar directo.
+- **Cheques en papel:** leerlos con OCR como un comprobante más (`CHEQUE_FISICO` extrayendo todos sus campos).
+- **Frescura:** **1 día hábil** para cartera de eCheqs y bajar también a **1 día hábil** en transferencias (§14).
+- **Estados «recibido»:** lista configurable por env (`EMITIDO-PENDIENTE`, `ACTIVO`, `ACTIVO-PENDIENTE`, `CUSTODIA`, `DEPOSITADO`, `PAGADO`, `ENDOSADO`); cualquier estado desconocido escala como `DUDOSO`.
+
+**Pendiente:**
+- 🔴 **Fuente real de la cartera:** confirmar si InterAPIs la devuelve; si no, definir export de la banca online (formato) o botón «Recibido en cartera» en el panel.
+- 🟡 **Capturas de ejemplo:** conseguir 2 o 3 comprobantes de eCheq (con datos tapados o ficticios) para ajustar el prompt.
+- 🟠 **Seguridad:** la cartera es una fuente nueva de datos financieros (queda en la VM, no va al LLM). Informarlo junto con el cambio a servicio de Windows (§7).
 
 ---
 
@@ -144,9 +144,9 @@ Propuesta completa en [`docs/diseno/echeqs.md`](diseno/echeqs.md) (sin código t
 13. **"Diferencia pequeña" de importe** (`REGLA_DIFERENCIA_DUDOSO_PCT`, hoy 2 %). El spec no la
     cuantifica: hasta ese porcentaje el caso se escala como DUDOSO en vez de rechazarse. `[VERIFICAR]`
 
-14. **Guardrail de frescura.** Se implementó **más conservador** que el spec: un "no figura" firme
-    exige que el Excel tenga movimientos hasta **fecha del pago + 3 días hábiles** (el spec decía
-    "≥ fecha del pago"). Evita rechazar un pago cuya acreditación todavía no se cargó. `[VERIFICAR]`
+14. **Guardrail de frescura.** Se definió el 2026-12-07 en **1 día hábil** (`REGLA_FRESCURA_DIAS_HABILES=1`,
+    bajado desde 3) tanto para transferencias como para eCheqs: un `NO_FIGURA` firme exige movimientos hasta
+    **fecha del pago + 1 día hábil** (evita rechazar un pago cuya acreditación todavía no se cargó).
 
 15. **Dos pagos iguales, uno ya confirmado.** Si el comprobante coincide con un movimiento libre
     **y** con otro ya marcado (mismo importe y contraparte, sin referencia que los distinga), se

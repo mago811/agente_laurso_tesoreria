@@ -20,12 +20,15 @@ from dataclasses import replace
 from pathlib import Path
 
 from config import Config
-from matching.modelos import Comprobante
-from matching.normalizar import a_fecha, a_importe, cuenta_coincide
+from matching.modelos import Comprobante, MedioPago
+from matching.normalizar import a_fecha, a_importe, cuenta_coincide, cuit_valido, solo_digitos
 
 log = logging.getLogger(__name__)
 
-CAMPOS = ("importe", "fecha", "referencia", "contraparte", "cbu_cuenta", "banco")
+CAMPOS = (
+    "importe", "fecha", "referencia", "contraparte", "cbu_cuenta", "banco",
+    "numero_echeq", "id_echeq", "cuit_emisor", "fecha_pago",
+)
 TIPOS_ARCHIVO = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg",
                  ".jpeg": "image/jpeg", ".webp": "image/webp"}
 MAX_BYTES = 20 * 1024 * 1024
@@ -53,7 +56,7 @@ def _json_embebido(texto: str) -> dict | None:
 def _campos_por_regex(texto: str) -> dict:
     """Rescata campos sueltos de un JSON roto: `"campo": "valor"` y el bloque de confianza."""
     datos: dict = {}
-    for campo in CAMPOS:
+    for campo in (*CAMPOS, "medio_pago"):
         m = re.search(rf'"{campo}"\s*:\s*"([^"]*)"', texto)
         if m:
             datos[campo] = m.group(1)
@@ -81,6 +84,14 @@ def _confianza(valor) -> float:
         return 0.0
 
 
+def _medio_pago(valor) -> MedioPago:
+    texto = _texto(valor).upper()
+    try:
+        return MedioPago(texto)
+    except ValueError:
+        return MedioPago.DESCONOCIDO
+
+
 def parsear_respuesta(texto: str) -> Comprobante:
     """Convierte la salida cruda del LLM en un Comprobante. Nunca lanza: lo irrecuperable da vacío."""
     datos = _json_embebido(texto or "") or _campos_por_regex(texto or "")
@@ -94,10 +105,16 @@ def parsear_respuesta(texto: str) -> Comprobante:
 
     importe = a_importe(datos.get("importe"))
     fecha = a_fecha(_texto(datos.get("fecha")))
+    fecha_pago = a_fecha(_texto(datos.get("fecha_pago")))
+    cuit_emisor = _texto(datos.get("cuit_emisor"))
     if importe is None:
         confianza["importe"] = 0.0
     if fecha is None:
         confianza["fecha"] = 0.0
+    if fecha_pago is None:
+        confianza["fecha_pago"] = 0.0
+    if cuit_emisor and not cuit_valido(cuit_emisor):
+        confianza["cuit_emisor"] = 0.0
     return Comprobante(
         importe=abs(importe) if importe is not None else None,
         fecha=fecha,
@@ -105,23 +122,35 @@ def parsear_respuesta(texto: str) -> Comprobante:
         contraparte=_texto(datos.get("contraparte")),
         cbu_cuenta=_texto(datos.get("cbu_cuenta")),
         banco=_texto(datos.get("banco")),
+        medio_pago=_medio_pago(datos.get("medio_pago")),
+        numero_echeq=_texto(datos.get("numero_echeq")),
+        id_echeq=_texto(datos.get("id_echeq")),
+        cuit_emisor=cuit_emisor,
+        fecha_pago=fecha_pago,
         confianza=confianza,
     )
 
 
-def descartar_cuentas_propias(c: Comprobante, cuentas_propias: Iterable[str]) -> Comprobante:
-    """Si el modelo leyó la cuenta de DESTINO (la del tenant), no sirve como identidad del pagador."""
+def descartar_cuentas_propias(
+    c: Comprobante, cuentas_propias: Iterable[str], cuits_propios: Iterable[str] = ()
+) -> Comprobante:
+    """Si el modelo leyó la cuenta o CUIT de DESTINO (del tenant), no sirve como identidad del pagador."""
     if c.cbu_cuenta and any(cuenta_coincide(c.cbu_cuenta, propia) for propia in cuentas_propias):
         log.info("El comprobante cita una cuenta propia del tenant como cuenta de origen; se descarta.")
-        return replace(c, cbu_cuenta="", confianza={**c.confianza, "cbu_cuenta": 0.0})
+        c = replace(c, cbu_cuenta="", confianza={**c.confianza, "cbu_cuenta": 0.0})
+    propios = {solo_digitos(x) for x in cuits_propios if solo_digitos(x)}
+    if c.cuit_emisor and solo_digitos(c.cuit_emisor) in propios:
+        log.info("El comprobante cita un CUIT propio del tenant como emisor; se descarta.")
+        c = replace(c, cuit_emisor="", confianza={**c.confianza, "cuit_emisor": 0.0})
     return c
 
 
 # --- Interfaz -----------------------------------------------------------------------------------------
 
 class ExtractorComprobante(ABC):
-    def __init__(self, cuentas_propias: Iterable[str] = ()):
+    def __init__(self, cuentas_propias: Iterable[str] = (), cuits_propios: Iterable[str] = ()):
         self.cuentas_propias = frozenset(cuentas_propias)
+        self.cuits_propios = frozenset(solo_digitos(x) for x in cuits_propios if solo_digitos(x))
 
     def extraer(self, archivo: Path) -> Comprobante:
         archivo = Path(archivo)
@@ -131,7 +160,7 @@ class ExtractorComprobante(ABC):
             raise ExtractorError(f"No existe el comprobante: {archivo}")
         if archivo.stat().st_size > MAX_BYTES:
             raise ExtractorError(f"Comprobante demasiado grande ({archivo.stat().st_size} bytes).")
-        return descartar_cuentas_propias(self._extraer(archivo), self.cuentas_propias)
+        return descartar_cuentas_propias(self._extraer(archivo), self.cuentas_propias, self.cuits_propios)
 
     @abstractmethod
     def _extraer(self, archivo: Path) -> Comprobante:
@@ -141,8 +170,11 @@ class ExtractorComprobante(ABC):
 class OpenAIExtractor(ExtractorComprobante):
     """Extracción con un modelo de OpenAI con visión. Envía solo el archivo del comprobante."""
 
-    def __init__(self, api_key: str, modelo: str, cuentas_propias: Iterable[str] = (), cliente=None):
-        super().__init__(cuentas_propias)
+    def __init__(
+        self, api_key: str, modelo: str, cuentas_propias: Iterable[str] = (),
+        cuits_propios: Iterable[str] = (), cliente=None,
+    ):
+        super().__init__(cuentas_propias, cuits_propios)
         self.modelo = modelo
         if cliente is None:
             from openai import OpenAI
@@ -189,9 +221,11 @@ def crear_extractor(cfg: Config) -> ExtractorComprobante:
     if cfg.extractor_kind == "openai":
         if not cfg.openai_api_key:
             raise ExtractorError("EXTRACTOR_KIND=openai requiere OPENAI_API_KEY en el .env.")
-        return OpenAIExtractor(cfg.openai_api_key, cfg.openai_model, cfg.cuentas_propias)
+        return OpenAIExtractor(cfg.openai_api_key, cfg.openai_model, cfg.cuentas_propias, cfg.cuits_propios)
     if cfg.extractor_kind == "mock":
         from ai_agents.extractor_mock import MockExtractor
 
-        return MockExtractor(cfg.runtime_dir / "mock" / "comprobantes_mock.json", cfg.cuentas_propias)
+        return MockExtractor(
+            cfg.runtime_dir / "mock" / "comprobantes_mock.json", cfg.cuentas_propias, cfg.cuits_propios
+        )
     raise ExtractorError(f"EXTRACTOR_KIND desconocido: {cfg.extractor_kind!r} (openai | mock).")

@@ -23,8 +23,8 @@ def huella(archivo: Path) -> str:
 
 
 class MockExtractor(ExtractorComprobante):
-    def __init__(self, registro: Path, cuentas_propias: Iterable[str] = ()):
-        super().__init__(cuentas_propias)
+    def __init__(self, registro: Path, cuentas_propias: Iterable[str] = (), cuits_propios: Iterable[str] = ()):
+        super().__init__(cuentas_propias, cuits_propios)
         self.registro = Path(registro)
 
     def _extraer(self, archivo: Path) -> Comprobante:

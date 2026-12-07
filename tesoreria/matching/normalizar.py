@@ -157,3 +157,29 @@ def normalizar_referencia(valor) -> str:
 def referencia_coincide(a, b) -> bool:
     ra, rb = normalizar_referencia(a), normalizar_referencia(b)
     return bool(ra) and ra == rb
+
+
+_PESOS_CUIT = (5, 4, 3, 2, 7, 6, 5, 4, 3, 2)
+
+
+def cuit_valido(valor) -> bool:
+    """Valida formato (11 dígitos) y dígito verificador módulo 11 de un CUIT/CUIL argentino."""
+    digitos = solo_digitos(valor)
+    if len(digitos) != 11 or len(set(digitos)) == 1:
+        return False
+    suma = sum(int(d) * p for d, p in zip(digitos[:10], _PESOS_CUIT))
+    verificador = (11 - (suma % 11)) % 11
+    if verificador == 10:
+        verificador = 9
+    return int(digitos[10]) == verificador
+
+
+def normalizar_cuit(valor) -> str:
+    """Devuelve los 11 dígitos si el CUIT es válido; '' si no."""
+    digitos = solo_digitos(valor)
+    return digitos if cuit_valido(digitos) else ""
+
+
+def normalizar_numero_echeq(valor) -> str:
+    """Solo dígitos sin ceros a la izquierda."""
+    return solo_digitos(valor).lstrip("0")

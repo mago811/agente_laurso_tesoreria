@@ -10,7 +10,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import TypedDict
 
-from matching.modelos import Comprobante, Movimiento
+from matching.modelos import Comprobante, MedioPago, Movimiento
 
 
 class Status(str, Enum):
@@ -73,11 +73,20 @@ def comprobante_a_dict(c: Comprobante) -> dict:
         "contraparte": c.contraparte,
         "cbu_cuenta": c.cbu_cuenta,
         "banco": c.banco,
+        "medio_pago": c.medio_pago.value,
+        "numero_echeq": c.numero_echeq,
+        "id_echeq": c.id_echeq,
+        "cuit_emisor": c.cuit_emisor,
+        "fecha_pago": c.fecha_pago.isoformat() if c.fecha_pago else None,
         "confianza": dict(c.confianza),
     }
 
 
 def comprobante_de_dict(d: dict) -> Comprobante:
+    try:
+        medio = MedioPago(d.get("medio_pago") or MedioPago.DESCONOCIDO.value)
+    except ValueError:
+        medio = MedioPago.DESCONOCIDO
     return Comprobante(
         importe=Decimal(d["importe"]) if d.get("importe") is not None else None,
         fecha=date.fromisoformat(d["fecha"]) if d.get("fecha") else None,
@@ -85,6 +94,11 @@ def comprobante_de_dict(d: dict) -> Comprobante:
         contraparte=d.get("contraparte", ""),
         cbu_cuenta=d.get("cbu_cuenta", ""),
         banco=d.get("banco", ""),
+        medio_pago=medio,
+        numero_echeq=d.get("numero_echeq", ""),
+        id_echeq=d.get("id_echeq", ""),
+        cuit_emisor=d.get("cuit_emisor", ""),
+        fecha_pago=date.fromisoformat(d["fecha_pago"]) if d.get("fecha_pago") else None,
         confianza=dict(d.get("confianza") or {}),
     )
 

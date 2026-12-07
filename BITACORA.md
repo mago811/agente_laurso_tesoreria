@@ -21,4 +21,27 @@ Una entrada por sesión de trabajo: qué se pidió, qué se cambió, qué puede 
   - `BITACORA.md`: este archivo (lo pide el traspaso).
 - **Qué puede afectar:** no se tocó código productivo; solo documentación y un mock en un test. Suite completa en verde (168 passed).
 - **Cómo volver atrás:** no mergear el PR, o revertir su commit de merge en `main`.
-- **Pendiente:** OK del diseño (y respuestas de §12) → implementar el paso 1 del orden propuesto.
+---
+
+## 2026-12-07 — eCheqs Paso 1: modelo, extractor, frescura y smoke OCR real
+
+- **Pedido:** avanzar con la implementación de eCheqs según el diseño aprobado y probar el OCR real con la
+  API key cargada en `.env`.
+- **Cambios (rama `feat/echeqs-paso1`, desde `diseno/echeqs`):**
+  - `tesoreria/matching/modelos.py`: agregado `MedioPago` (`TRANSFERENCIA`, `ECHEQ`, `CHEQUE_FISICO`,
+    `DESCONOCIDO`) y campos `medio_pago`, `numero_echeq`, `id_echeq`, `cuit_emisor`, `fecha_pago` en `Comprobante`.
+  - `tesoreria/matching/normalizar.py`: validación módulo 11 de CUIT (`cuit_valido`, `normalizar_cuit`) y
+    `normalizar_numero_echeq`.
+  - `tesoreria/config.py` y `tesoreria/.env.example`: `REGLA_FRESCURA_DIAS_HABILES` bajado a `1` día hábil;
+    agregado `CUITS_PROPIOS`.
+  - `tesoreria/prompts/extractor.txt`, `tesoreria/ai_agents/extractor.py`, `tesoreria/ai_agents/extractor_mock.py`:
+    clasificación de `medio_pago`, extracción de campos de eCheq y cheque físico, fallback regex, validación
+    de CUIT emisor y descarte de `CUITS_PROPIOS`.
+  - `tesoreria/matching/matcher.py`, `tesoreria/graph/state.py`, `tesoreria/servicedesk/motivos.py`:
+    `datos_minimos` por medio de pago, serialización de `Comprobante` y etiquetas de faltantes.
+  - `tesoreria/scripts/sembrar_mock.py` y `tesoreria/tests/`: ajustado `T-1006` al nuevo guardrail de 1 día
+    hábil y agregados tests unitarios de CUIT, número de eCheq, parseo y `CUITS_PROPIOS`.
+- **Verificación:** `pytest` → **170 passed**; smoke real con `OpenAIExtractor` (`gpt-4o`) sobre
+  `comprobante_T-1001.pdf` ficticio → extracción 100 % correcta.
+- **Cómo volver atrás:** no mergear el PR del Paso 1 o revertir en `main`.
+- **Pendiente:** Paso 2 (`cartera/` con interfaz `CarteraEcheqs` + adaptador mock + `sembrar_mock.py`).

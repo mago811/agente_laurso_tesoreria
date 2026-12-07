@@ -106,13 +106,13 @@ def test_no_figura_cuando_el_excel_cubre_el_periodo():
 
 
 def test_pendiente_cuando_el_excel_no_cubre_el_periodo():
-    r = verificar(comp(), [relleno_hasta(LUNES + timedelta(days=1))], REGLAS, ticket_id="T-1")
+    r = verificar(comp(), [relleno_hasta(LUNES)], REGLAS, ticket_id="T-1")
     assert r.veredicto is Veredicto.PENDIENTE
 
 
 def test_frescura_usa_fecha_del_ticket_si_el_comprobante_no_trae_fecha():
     c = comp(fecha=None)
-    excel = [relleno_hasta(LUNES + timedelta(days=2))]
+    excel = [relleno_hasta(LUNES)]
     assert verificar(c, excel, REGLAS, ticket_id="T-1", fecha_ticket=LUNES).veredicto is Veredicto.PENDIENTE
     assert verificar(c, excel, REGLAS, ticket_id="T-1", fecha_ticket=LUNES - timedelta(days=7)).veredicto is Veredicto.NO_FIGURA
 

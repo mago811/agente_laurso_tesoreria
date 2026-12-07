@@ -9,6 +9,9 @@ from matching.normalizar import (
     a_importe,
     contraparte_coincide,
     cuenta_coincide,
+    cuit_valido,
+    normalizar_cuit,
+    normalizar_numero_echeq,
     referencia_coincide,
 )
 
@@ -81,3 +84,14 @@ def test_dias_habiles():
     assert distancia_habil(lunes, viernes) == 1
     assert sumar_dias_habiles(viernes, 3) == date(2026, 10, 28)
     assert sumar_dias_habiles(viernes, 1, feriados={lunes}) == date(2026, 10, 27)
+
+
+def test_cuit_y_numero_echeq():
+    assert cuit_valido("20-12345678-6")
+    assert cuit_valido("30-71234567-1")
+    assert not cuit_valido("30-71234567-9")
+    assert not cuit_valido("00-00000000-0")
+    assert not cuit_valido("12345")
+    assert normalizar_cuit("20-12345678-6") == "20123456786"
+    assert normalizar_cuit("30-71234567-9") == ""
+    assert normalizar_numero_echeq("00004567-8") == "45678"

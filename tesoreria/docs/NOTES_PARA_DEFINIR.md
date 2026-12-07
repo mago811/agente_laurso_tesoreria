@@ -5,7 +5,7 @@ técnico. En el código, los puntos afectados llevan `[VERIFICAR]` / `[ABIERTO]`
 
 Prioridad: 🔴 bloqueante de producción · 🟠 seguridad · 🟡 negocio · 🔵 fuera de alcance.
 
-_Última actualización: 2026-12-06 (decisiones de eCheqs, Interbanking e InvGate; fases 0 a 6 construidas)._
+_Última actualización: 2026-12-07 (propuesta de diseño de eCheqs y sus preguntas abiertas; ver §eCheqs)._
 
 ---
 
@@ -26,6 +26,25 @@ _Última actualización: 2026-12-06 (decisiones de eCheqs, Interbanking e InvGat
   InterAPIs consultivas a una base local en la VM, en vez del Excel en SharePoint (ver la respuesta a Seguridad).
 - **Service desk:** probablemente **InvGate** (por confirmar con una captura). Las personas entran con doble factor;
   el agente necesita **credenciales OAuth de aplicación** creadas por Sistemas, con permisos mínimos.
+
+---
+
+## eCheqs — preguntas abiertas del diseño (2026-12-07)
+
+Propuesta completa en [`docs/diseno/echeqs.md`](diseno/echeqs.md) (sin código todavía; se implementa con OK).
+
+- 🔴 **Fuente de la cartera:** ¿InterAPIs la devuelve? Si no: ¿export de la banca online (qué formato) o
+  botón «Recibido en cartera» en el panel como puente? Mientras tanto se desarrolla contra un adaptador mock.
+- 🟡 **Qué número trae el comprobante** que adjunta el cliente: ¿nº de cheque, id de eCheq (COELSA), ambos?
+  Pedir 2 o 3 capturas de ejemplo con los datos tapados o ficticios.
+- 🟡 **Repudiado / anulado antes de aprobar:** la propuesta es escalar (DUDOSO), no rechazar directo. `[VERIFICAR]`
+- 🟡 **Cheques en papel:** ¿siguen llegando? Propuesta: escalar siempre. `[VERIFICAR]`
+- 🟡 **Frescura de la cartera:** un «no figura» firme exige que la cartera esté actualizada hasta la emisión /
+  creación del ticket + 1 día hábil. `[VERIFICAR]`
+- 🟡 **Estados que cuentan como «recibido»:** default `EMITIDO-PENDIENTE`, `ACTIVO`, `ACTIVO-PENDIENTE`,
+  `CUSTODIA`, `DEPOSITADO`, `PAGADO`, `ENDOSADO`; los nombres exactos dependen de la fuente. `[VERIFICAR]`
+- 🟠 **Seguridad:** la cartera es una fuente nueva de datos financieros (queda en la VM, no va al LLM).
+  Informarlo junto con el cambio a servicio de Windows (§7).
 
 ---
 

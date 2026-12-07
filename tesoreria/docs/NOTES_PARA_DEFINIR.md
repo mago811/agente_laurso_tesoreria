@@ -5,7 +5,27 @@ técnico. En el código, los puntos afectados llevan `[VERIFICAR]` / `[ABIERTO]`
 
 Prioridad: 🔴 bloqueante de producción · 🟠 seguridad · 🟡 negocio · 🔵 fuera de alcance.
 
-_Última actualización: 2026-10-28 (fases 0 a 6 construidas; adaptador real del service desk pendiente)._
+_Última actualización: 2026-12-06 (decisiones de eCheqs, Interbanking e InvGate; fases 0 a 6 construidas)._
+
+---
+
+## Decisiones del 2026-12-06 (Mauro, con lo que contó Laureano)
+
+- **Medios de pago:** ~70 % transferencias, ~30 % eCheqs. Los eCheqs entran en la primera versión, no son un caso borde.
+- **eCheq recibido = está en la cartera**, aunque Garantizar todavía no lo haya aceptado ni depositado. El estado
+  **pendiente de aceptación ya cuenta como recibido**. Se verifica contra la **cartera de eCheqs**, no contra los
+  movimientos de la cuenta. Clave: número de eCheq (único) + CUIT de quien lo emite + importe.
+- **eCheq anulado o repudiado después de aprobar:** es otro circuito, **fuera del agente**. Tesorería avisa al área
+  interesada y se le pide al cliente un cheque nuevo. El agente no reabre el pedido.
+- **Dónde se mira la cartera hoy:** en la banca online de cada banco, **no en Interbanking**. Se podría empezar a
+  mirar en Interbanking si sirve.
+- **Pendiente con Interbanking:** ¿InterAPIs devuelve la cartera de eCheqs recibidos (número, estado, CUIT de quien
+  lo emite, importe, fecha de pago)? Su web solo menciona «Depósitos echeq» en los planes. Si no la devuelve: exportar
+  la cartera a un archivo, o como puente un botón «Recibido en cartera» en el panel con los datos ya extraídos.
+- **Movimientos de las transferencias:** todos los bancos que usan están en Interbanking. Se propone traerlos por
+  InterAPIs consultivas a una base local en la VM, en vez del Excel en SharePoint (ver la respuesta a Seguridad).
+- **Service desk:** probablemente **InvGate** (por confirmar con una captura). Las personas entran con doble factor;
+  el agente necesita **credenciales OAuth de aplicación** creadas por Sistemas, con permisos mínimos.
 
 ---
 

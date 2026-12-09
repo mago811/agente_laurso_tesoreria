@@ -58,4 +58,21 @@ Una entrada por sesión de trabajo: qué se pidió, qué se cambió, qué puede 
   - `tesoreria/tests/test_cartera.py`: tests de lectura, filtrado por fecha, errores de sistema y config.
 - **Verificación:** `pytest` → **173 passed**.
 - **Cómo volver atrás:** no mergear el PR del Paso 2 o revertir en `main`.
-- **Pendiente:** Paso 3 (`matcher_echeq.py` + tabla `confirmaciones_echeq` + dedup) y push de las ramas a GitHub.
+---
+
+## 2026-12-09 — eCheqs Paso 3: matcher_echeq y deduplicación local
+
+- **Pedido:** continuar con el Paso 3 del diseño de eCheqs.
+- **Cambios (rama `feat/echeqs-paso3`, desde `feat/echeqs-paso2`):**
+  - `tesoreria/matching/matcher_echeq.py`: matching determinista por `numero + cuit_emisor + importe`,
+    desempate opcional por `id_echeq`, estados recibidos/inválidos/desconocidos y guardrail de frescura.
+  - `tesoreria/matching/modelos.py`: campos `echeq` y `candidatos_echeq` en `ResultadoMatch`.
+  - `tesoreria/config.py`: exportadas las constantes `ESTADOS_RECIBIDO_DEFAULT` y `ESTADOS_INVALIDOS_DEFAULT`.
+  - `tesoreria/scripts/create_tables.sql` y `tesoreria/data/db.py`: tabla `confirmaciones_echeq`
+    (`clave` única) y métodos `clave_echeq`, `registrar_confirmacion_echeq`, `confirmaciones_echeq`,
+    `borrar_confirmacion_echeq`.
+  - `tesoreria/tests/test_matcher_echeq.py` y `tesoreria/tests/test_schema.py`: tests de escenarios E1..E8,
+    desempate por `id_echeq`, frescura y dedup idempotente en SQLite.
+- **Verificación:** `pytest` → **180 passed**.
+- **Cómo volver atrás:** no mergear el PR del Paso 3 o revertir en `main`.
+- **Pendiente:** Paso 4 (despacho en el grafo `verificar` / `write_back`, `CONFLICTO` generalizado y `motivos.py`) y push de las ramas a GitHub.

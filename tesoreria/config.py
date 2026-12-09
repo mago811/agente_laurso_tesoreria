@@ -49,10 +49,10 @@ class Reglas:
     feriados: frozenset[date] = field(default_factory=frozenset)
 
 
-_ESTADOS_RECIBIDO_DEFAULT = frozenset({
+ESTADOS_RECIBIDO_DEFAULT = frozenset({
     "EMITIDO-PENDIENTE", "ACTIVO", "ACTIVO-PENDIENTE", "CUSTODIA", "DEPOSITADO", "PAGADO", "ENDOSADO",
 })
-_ESTADOS_INVALIDOS_DEFAULT = frozenset({"REPUDIADO", "ANULADO", "RECHAZADO"})
+ESTADOS_INVALIDOS_DEFAULT = frozenset({"REPUDIADO", "ANULADO", "RECHAZADO"})
 
 
 @dataclass(frozen=True)
@@ -87,8 +87,8 @@ class Config:
     # CUITs del propio tenant (11 dígitos): nunca prueban la identidad del emisor de un eCheq.
     cuits_propios: frozenset[str] = field(default_factory=frozenset)
     cartera_kind: str = "mock"
-    cartera_estados_recibido: frozenset[str] = field(default_factory=lambda: _ESTADOS_RECIBIDO_DEFAULT)
-    cartera_estados_invalidos: frozenset[str] = field(default_factory=lambda: _ESTADOS_INVALIDOS_DEFAULT)
+    cartera_estados_recibido: frozenset[str] = field(default_factory=lambda: ESTADOS_RECIBIDO_DEFAULT)
+    cartera_estados_invalidos: frozenset[str] = field(default_factory=lambda: ESTADOS_INVALIDOS_DEFAULT)
 
 
 def _env(nombre: str, default: str = "") -> str:
@@ -144,8 +144,8 @@ def cargar_config() -> Config:
         cuentas_propias=_lista(_env("CUENTAS_PROPIAS")),
         cuits_propios=frozenset("".join(ch for ch in v if ch.isdigit()) for v in _lista(_env("CUITS_PROPIOS")) if any(ch.isdigit() for ch in v)),
         cartera_kind=_env("CARTERA_KIND", "mock").lower(),
-        cartera_estados_recibido=frozenset(v.upper() for v in _lista(_env("CARTERA_ESTADOS_RECIBIDO"))) or _ESTADOS_RECIBIDO_DEFAULT,
-        cartera_estados_invalidos=frozenset(v.upper() for v in _lista(_env("CARTERA_ESTADOS_INVALIDOS"))) or _ESTADOS_INVALIDOS_DEFAULT,
+        cartera_estados_recibido=frozenset(v.upper() for v in _lista(_env("CARTERA_ESTADOS_RECIBIDO"))) or ESTADOS_RECIBIDO_DEFAULT,
+        cartera_estados_invalidos=frozenset(v.upper() for v in _lista(_env("CARTERA_ESTADOS_INVALIDOS"))) or ESTADOS_INVALIDOS_DEFAULT,
         tenant_nombre=_env("TENANT_NOMBRE", "Garantizar"),
         poll_dias=_env("POLL_DIAS", "mon-fri"),
         poll_horas=_env("POLL_HORAS", "9-18"),

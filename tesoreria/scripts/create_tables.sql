@@ -59,3 +59,14 @@ CREATE TABLE IF NOT EXISTS confirmaciones (
     referencia      TEXT,
     confirmado_en   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
 );
+
+-- Deduplicación de eCheqs confirmados (la cartera es solo lectura, no se marca).
+CREATE TABLE IF NOT EXISTS confirmaciones_echeq (
+    ticket_id       TEXT PRIMARY KEY,
+    clave           TEXT NOT NULL UNIQUE,           -- numero|cuit_emisor|importe normalizados
+    id_echeq        TEXT,
+    numero          TEXT NOT NULL,
+    cuit_emisor     TEXT NOT NULL,
+    importe         TEXT NOT NULL,                  -- Decimal como texto
+    confirmado_en   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%S', 'now', 'localtime'))
+);

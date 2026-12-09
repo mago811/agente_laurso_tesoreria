@@ -21,6 +21,8 @@ FIRMA = "— Agente de Tesorería (verificación automática)"
 _ETIQUETAS_FALTANTES = {
     "importe": "el importe",
     "cbu_cuenta o contraparte": "la cuenta de origen o el titular que realiza el pago",
+    "numero_echeq": "el número del eCheq",
+    "cuit_emisor": "el CUIT del emisor",
 }
 
 

@@ -10,6 +10,7 @@ from ai_agents.extractor import ExtractorError, OpenAIExtractor, crear_extractor
 from ai_agents.extractor_mock import MockExtractor, huella
 from config import Reglas
 from matching.matcher import datos_minimos
+from matching.modelos import MedioPago
 
 CBU = "0070999830004455667788"
 RESPUESTA_OK = json.dumps({
@@ -176,9 +177,40 @@ def test_mock_reconoce_por_huella_y_desconocido_es_error(tmp_path):
 
 
 def test_factory_exige_clave_para_openai_y_valida_el_tipo(tmp_path):
-    base = SimpleNamespace(openai_api_key="", openai_model="gpt-4o", cuentas_propias=frozenset(), runtime_dir=tmp_path)
+    base = SimpleNamespace(
+        openai_api_key="", openai_model="gpt-4o", cuentas_propias=frozenset(),
+        cuits_propios=frozenset(), runtime_dir=tmp_path,
+    )
     with pytest.raises(ExtractorError, match="OPENAI_API_KEY"):
         crear_extractor(SimpleNamespace(**vars(base), extractor_kind="openai"))
     with pytest.raises(ExtractorError, match="desconocido"):
         crear_extractor(SimpleNamespace(**vars(base), extractor_kind="tesseract"))
     assert isinstance(crear_extractor(SimpleNamespace(**vars(base), extractor_kind="mock")), MockExtractor)
+
+
+def test_parsea_echeq_y_valida_cuit_y_cuits_propios(tmp_path):
+    resp = json.dumps({
+        "es_comprobante": True, "medio_pago": "ECHEQ", "importe": "$ 150.000,00",
+        "fecha": "05/10/2026", "fecha_pago": "05/11/2026", "numero_echeq": "00012345",
+        "id_echeq": "ECQ-9988", "cuit_emisor": "30-71234567-1", "banco": "Banco Ficticio",
+        "confianza": {"importe": 0.95, "numero_echeq": 0.92, "cuit_emisor": 0.91, "fecha_pago": 0.88},
+    })
+    c = parsear_respuesta(resp)
+    assert c.medio_pago is MedioPago.ECHEQ
+    assert c.numero_echeq == "00012345"
+    assert c.id_echeq == "ECQ-9988"
+    assert c.fecha_pago == date(2026, 11, 5)
+    assert datos_minimos(c, Reglas()) == []
+
+    # CUIT con dígito verificador inválido → confianza 0 → ILEGIBLE
+    invalido = parsear_respuesta(resp.replace("30-71234567-1", "30-71234567-9"))
+    assert invalido.confianza["cuit_emisor"] == 0.0
+    assert datos_minimos(invalido, Reglas()) == ["cuit_emisor"]
+
+    # CUIT propio del tenant (beneficiario leído por error) → se descarta
+    pdf = tmp_path / "echeq.pdf"
+    pdf.write_bytes(b"%PDF")
+    ext = OpenAIExtractor("sk-test", "gpt-4o", cuits_propios=["30-71234567-1"], cliente=ClienteFalso(contenido=resp))
+    propio = ext.extraer(pdf)
+    assert propio.cuit_emisor == "" and propio.confianza["cuit_emisor"] == 0.0
+    assert datos_minimos(propio, Reglas()) == ["cuit_emisor"]

@@ -59,7 +59,7 @@ ESCENARIOS = (
               "$ 200.000,00", "", "Logística Patagonia SAS", "0070999830001122334455"),
     Escenario("T-1005", "no figura", Veredicto.NO_FIGURA, "pdf", "Banco Nación", date(2026, 10, 5),
               "$ 41.000,00", "33017", "Panificadora San Martín SRL", "0110012330004433221100"),
-    Escenario("T-1006", "pago reciente, Excel sin cargar", Veredicto.PENDIENTE, "png", "Banco Nación", date(2026, 10, 21),
+    Escenario("T-1006", "pago reciente, Excel sin cargar", Veredicto.PENDIENTE, "png", "Banco Nación", date(2026, 10, 22),
               "$ 56.780,00", "94410", "Vidriería Mendoza SA", "0110012330002211009988"),
     Escenario("T-1007", "comprobante ilegible", Veredicto.ILEGIBLE, "png", "Banco Galicia", date(2026, 10, 15),
               "$ 77.000,00", "", "Comercial del Plata SRL", "0070999830009988776655", borroso=True),

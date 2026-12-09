@@ -7,6 +7,13 @@ from decimal import Decimal
 from enum import Enum
 
 
+class MedioPago(str, Enum):
+    TRANSFERENCIA = "TRANSFERENCIA"
+    ECHEQ = "ECHEQ"
+    CHEQUE_FISICO = "CHEQUE_FISICO"
+    DESCONOCIDO = "DESCONOCIDO"
+
+
 class Veredicto(str, Enum):
     CONFIRMADO = "CONFIRMADO"
     NO_FIGURA = "NO_FIGURA"
@@ -43,6 +50,11 @@ class Comprobante:
     contraparte: str = ""
     cbu_cuenta: str = ""
     banco: str = ""
+    medio_pago: MedioPago = MedioPago.DESCONOCIDO
+    numero_echeq: str = ""
+    id_echeq: str = ""
+    cuit_emisor: str = ""
+    fecha_pago: date | None = None
     confianza: dict[str, float] = field(default_factory=dict)
 
 

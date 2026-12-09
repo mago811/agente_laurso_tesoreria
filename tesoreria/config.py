@@ -38,8 +38,8 @@ class Reglas:
     tolerancia_importe: Decimal = Decimal("0.00")
     # Diferencia hasta este % → no descarta, degrada a DUDOSO. [VERIFICAR] NOTES §Reglas.
     diferencia_dudoso_pct: Decimal = Decimal("2")
-    # El Excel "cubre" el período si tiene movimientos >= fecha_pago + N hábiles. [VERIFICAR] NOTES §Reglas.
-    frescura_dias_habiles: int = 3
+    # El Excel "cubre" el período si tiene movimientos >= fecha_pago + N hábiles. Decisión 2026-12-07: 1 día.
+    frescura_dias_habiles: int = 1
     dias_pendiente_max: int = 5
     confianza_minima: float = 0.7
     # creditos | debitos | ambos — qué signo de movimiento se compara. Default seguro para cobros:
@@ -77,6 +77,8 @@ class Config:
     servidor_host: str = "127.0.0.1"
     servidor_puerto: int = 8800
     portal_url: str = ""
+    # CUITs del propio tenant (11 dígitos): nunca prueban la identidad del emisor de un eCheq.
+    cuits_propios: frozenset[str] = field(default_factory=frozenset)
 
 
 def _env(nombre: str, default: str = "") -> str:
@@ -107,7 +109,7 @@ def cargar_config() -> Config:
         ventana_dias_habiles=int(_env("REGLA_VENTANA_DIAS_HABILES", "3")),
         tolerancia_importe=Decimal(_env("REGLA_TOLERANCIA_IMPORTE", "0.00")),
         diferencia_dudoso_pct=Decimal(_env("REGLA_DIFERENCIA_DUDOSO_PCT", "2")),
-        frescura_dias_habiles=int(_env("REGLA_FRESCURA_DIAS_HABILES", "3")),
+        frescura_dias_habiles=int(_env("REGLA_FRESCURA_DIAS_HABILES", "1")),
         dias_pendiente_max=int(_env("REGLA_DIAS_PENDIENTE_MAX", "5")),
         confianza_minima=float(_env("REGLA_CONFIANZA_MINIMA", "0.7")),
         signo=_env("REGLA_SIGNO_MOVIMIENTO", "creditos").lower(),
@@ -129,6 +131,7 @@ def cargar_config() -> Config:
         openai_api_key=_env("OPENAI_API_KEY"),
         openai_model=_env("OPENAI_MODEL", "gpt-4o"),
         cuentas_propias=_lista(_env("CUENTAS_PROPIAS")),
+        cuits_propios=frozenset("".join(ch for ch in v if ch.isdigit()) for v in _lista(_env("CUITS_PROPIOS")) if any(ch.isdigit() for ch in v)),
         tenant_nombre=_env("TENANT_NOMBRE", "Garantizar"),
         poll_dias=_env("POLL_DIAS", "mon-fri"),
         poll_horas=_env("POLL_HORAS", "9-18"),

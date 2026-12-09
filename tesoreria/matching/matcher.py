@@ -12,7 +12,7 @@ from decimal import Decimal
 from config import Reglas
 from matching.dedup import separar_por_marca, ticket_de_marca
 from matching.dias_habiles import distancia_habil, sumar_dias_habiles
-from matching.modelos import Comprobante, Movimiento, ResultadoMatch, Veredicto
+from matching.modelos import Comprobante, MedioPago, Movimiento, ResultadoMatch, Veredicto
 from matching.normalizar import comparten_cuit, contraparte_coincide, cuenta_coincide, referencia_coincide
 
 _CAMPOS_OPCIONALES = ("fecha", "referencia", "contraparte", "cbu_cuenta", "banco")
@@ -23,10 +23,16 @@ def _confiable(c: Comprobante, campo: str, reglas: Reglas) -> bool:
 
 
 def datos_minimos(c: Comprobante, reglas: Reglas) -> list[str]:
-    """Campos mínimos que faltan (spec §3): importe + (cbu_cuenta o contraparte), con confianza."""
+    """Campos mínimos que faltan (spec §3 / diseño eCheqs): dependen del medio de pago."""
     faltan = []
     if c.importe is None or not _confiable(c, "importe", reglas):
         faltan.append("importe")
+    if c.medio_pago is MedioPago.ECHEQ:
+        if not _confiable(c, "numero_echeq", reglas):
+            faltan.append("numero_echeq")
+        if not _confiable(c, "cuit_emisor", reglas):
+            faltan.append("cuit_emisor")
+        return faltan
     if not (_confiable(c, "cbu_cuenta", reglas) or _confiable(c, "contraparte", reglas)):
         faltan.append("cbu_cuenta o contraparte")
     return faltan

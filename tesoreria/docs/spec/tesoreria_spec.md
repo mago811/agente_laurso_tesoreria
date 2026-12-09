@@ -6,12 +6,13 @@
 
 ## Resumen
 
-Cuando un solicitante crea en la intranet un **pedido a tesorería** (service desk) y adjunta un comprobante,
-el agente **toma el pedido por API**, extrae los datos del comprobante, los verifica contra el **Excel
-unificado de movimientos bancarios** (lectura local, el archivo nunca sale de la empresa) y **aprueba o
-rechaza el documento** dentro del service desk. Ese cambio de estado hace que la **plataforma dispare el
-mail**: hacia adelante (sector siguiente) si aprueba, hacia atrás (al solicitante) si rechaza. El agente
-**no envía correos**. Corre on-prem en un contenedor.
+Cuando un solicitante crea en la intranet un **pedido a tesorería** (service desk) y adjunta un comprobante
+(transferencia o eCheq), el agente **toma el pedido por API**, extrae los datos del comprobante, los
+verifica contra el **Excel unificado de movimientos bancarios** (transferencias) o contra la **cartera de
+eCheqs recibidos** (lectura local; ninguna de las fuentes sale de la empresa) y **aprueba o rechaza el
+documento** dentro del service desk. Ese cambio de estado hace que la **plataforma dispare el mail**: hacia
+adelante (sector siguiente) si aprueba, hacia atrás (al solicitante) si rechaza. El agente **no envía
+correos**. Corre on-prem en una VM Windows (servicio de Windows).
 
 ---
 
@@ -170,9 +171,15 @@ El matching y la deduplicación son **100% código determinista local** (el Exce
 | **PENDIENTE** | Sin candidato **y** el Excel **aún no cubre el período**. | **Esperar** + re-verifica en próximas corridas |
 | **ILEGIBLE** | No se extrajeron los datos mínimos del comprobante. | **Rechazar** / pedir reenvío |
 
-**Guardrail de frescura:** ante "sin match", el agente comprueba si el Excel tiene movimientos con
-**fecha ≥ la fecha del pago**. Sí → `NO_FIGURA` firme. No → `PENDIENTE` (no rechaza; el Excel no está
-actualizado para ese período; re-verifica). Evita rechazos por *timing* de carga.
+**Guardrail de frescura:** ante "sin match", el agente comprueba si la fuente tiene registros que cubran
+**fecha del pago + 1 día hábil** (decisión 2026-12-07; tanto para movimientos como para cartera de eCheqs).
+Sí → `NO_FIGURA` firme. No → `PENDIENTE` (no rechaza; la fuente no está actualizada para ese período;
+re-verifica). Evita rechazos por *timing* de carga.
+
+**eCheqs y cheques físicos (ampliación 2026-12-07, diseño completo en [`docs/diseno/echeqs.md`](../diseno/echeqs.md)):**
+- Si `medio_pago == ECHEQ`, se verifica contra `CarteraEcheqs` (`numero + cuit_emisor + importe`), considerando
+  recibido incluso `EMITIDO-PENDIENTE`. La deduplicación vive en la tabla local `confirmaciones_echeq`.
+- Si `medio_pago == CHEQUE_FISICO`, el OCR extrae todos los campos y se deriva a Tesorería (`DUDOSO`).
 
 ---
 

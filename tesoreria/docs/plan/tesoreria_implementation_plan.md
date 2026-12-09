@@ -37,7 +37,7 @@ Cada paso es un checklist accionable. Las lecciones (`L#`) que aplican van anota
 
 - [x] `extractor.py` + `prompts/extractor.txt`: extractor con **visión** del comprobante → JSON + `confidence` por campo.
   Interfaz `ExtractorComprobante` + `OpenAIExtractor` (PDF como `file`, imagen como `image_url`) + `MockExtractor`
-  (desarrollo). Un fallo técnico es `ExtractorError` (reintento), nunca ILEGIBLE.
+  (desarrollo). Un fallo técnico es `ExtractorError` (reintento), nunca ILEGIBLE. Probado con `gpt-4o` sobre comprobante ficticio.
   - [x] Parseo **regex + fallback** (L7); nunca `json.loads` directo.
   - [x] Los **números los manda el extractor** (L12); el LLM no inventa importes.
 - [x] ~~`motivo.py` + `prompts/motivo.txt`~~ → `servicedesk/motivos.py`: **plantillas deterministas** (formal, español
@@ -85,6 +85,15 @@ Cada paso es un checklist accionable. Las lecciones (`L#`) que aplican van anota
 > - **Scheduler dentro del servidor**: un solo proceso (`scripts/iniciar_servidor.py`); lun-vie 9-18 en la zona de
 >   `ZONA_HORARIA`, salta `FERIADOS`, una corrida a la vez. Cada corrida queda en la auditoría (`CICLO`).
 > - Acciones POST exigen `application/json` (defensa CSRF, también en modo abierto).
+
+## Soporte eCheqs v1 (ampliación 2026-12-07 / 2026-12-09)
+
+- [x] Paso 1: `MedioPago`, campos eCheq en `Comprobante`, validación módulo 11 de CUIT, `CUITS_PROPIOS`, prompt eCheq/cheque físico y frescura bajada a 1 día hábil.
+- [x] Paso 2: paquete `cartera/` (`CarteraEcheqs`, `EcheqRecibido`, `MockCarteraEcheqs`, `crear_cartera`) y `sembrar_cartera`.
+- [x] Paso 3: `matching/matcher_echeq.py` + tabla local `confirmaciones_echeq` (`clave` única).
+- [x] Paso 4: despacho por `medio_pago` en `nodes.py`, `CONFLICTO` generalizado y textos en `servicedesk/motivos.py`.
+- [x] Paso 5: columna «Medio» y KPIs/chat en el panel + actualización de documentación.
+- [ ] Fuente real de cartera: adaptador InterAPIs o export (pendiente de confirmación con Interbanking).
 
 ## Fase 7 — Empaquetado y despliegue on-prem
 

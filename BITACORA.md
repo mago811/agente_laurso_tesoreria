@@ -92,4 +92,21 @@ Una entrada por sesión de trabajo: qué se pidió, qué se cambió, qué puede 
     para eCheqs (`ACTIVO`, `EMITIDO-PENDIENTE`, duplicado, `REPUDIADO`, `CHEQUE_FISICO`, `CONFLICTO` y falla sistémica).
 - **Verificación:** `pytest` → **183 passed**.
 - **Cómo volver atrás:** no mergear el PR del Paso 4 o revertir en `main`.
-- **Pendiente:** Paso 5 (panel/chat + actualización de spec, plan, README y respuesta a Seguridad) y push de las ramas a GitHub.
+---
+
+## 2026-12-09 — eCheqs Paso 5: panel, chat local y documentación
+
+- **Pedido:** completar el Paso 5 (último paso del soporte eCheqs v1).
+- **Cambios (rama `feat/echeqs-paso5`, desde `feat/echeqs-paso4`):**
+  - `tesoreria/data/db.py`, `tesoreria/server/consultas.py`, `tesoreria/server/dashboard.html`:
+    conteos por `medio_pago`, columna «Medio» en la tabla de casos, desglose `eCheqs / transfs` en KPIs y ficha
+    con datos del eCheq.
+  - `tesoreria/server/chat.py`: soporte para consulta `echeqs` y medio de pago en detalle de ticket (sin LLM).
+  - `tesoreria/tests/test_servidor.py`: test de KPIs, tabla y chat para casos de eCheq.
+  - `README.md`, `tesoreria/docs/spec/tesoreria_spec.md`, `tesoreria/docs/plan/tesoreria_implementation_plan.md`,
+    `tesoreria/docs/seguridad/respuesta_seguridad_infosec.md`: actualizados al estado actual (eCheqs v1 sobre mock,
+    frescura a 1 día hábil, prueba real con `gpt-4o` y despliegue en servicio de Windows).
+- **Verificación:** `pytest` → **184 passed**.
+- **Cómo volver atrás:** no mergear el PR del Paso 5 o revertir en `main`.
+- **Pendiente:** definir la fuente real de cartera (InterAPIs / export) y adaptador del service desk (InvGate) para
+  pasar de mock a producción, más F7 (guía servicio de Windows) y F8 (smoke end-to-end).

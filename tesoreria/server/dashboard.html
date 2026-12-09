@@ -162,7 +162,7 @@
         </div>
         <div class="tabla">
           <table>
-            <thead><tr><th>Ticket</th><th>Recibido</th><th>Estado</th><th>Veredicto</th><th>Acción</th><th>Motivo</th></tr></thead>
+            <thead><tr><th>Ticket</th><th>Recibido</th><th>Medio</th><th>Estado</th><th>Veredicto</th><th>Acción</th><th>Motivo</th></tr></thead>
             <tbody id="casos"></tbody>
           </table>
         </div>
@@ -235,7 +235,7 @@ function avisar(t){ const a=$('aviso'); a.textContent=t; a.style.display='block'
 
 function pintarKpis(k){
   const cards = [
-    ['Aprobados', k.aprobados, 'green', 'pago confirmado en el Excel'],
+    ['Aprobados', k.aprobados, 'green', `eCheqs: ${f(k.echeqs)} · transfs: ${f(k.transferencias)}`],
     ['Rechazados', k.rechazados, '', `no figura: ${f(k.no_figura)} · ilegible: ${f(k.ilegibles)}`],
     ['Duplicados', k.duplicados, 'gold', 'confirmados en otro ticket'],
     ['Dudosos', k.dudosos, 'gold', `esperando a Tesorería: ${f(k.escalados)}`],
@@ -272,6 +272,7 @@ function pintarCasos(casos){
     <tr data-ticket="${esc(c.ticket_id)}">
       <td class="mono">${enlace(c.ticket_url, c.ticket_id)}</td>
       <td class="mono">${fecha(c.recibido_en)}</td>
+      <td>${esc(c.medio_texto||'—')}</td>
       <td><span class="pill ${CLASE[c.estado]||''}">${esc(c.estado_texto)}</span></td>
       <td class="mono">${esc(c.veredicto||'—')}</td>
       <td class="mono">${esc(c.accion||'—')}</td>
@@ -325,9 +326,12 @@ async function abrirFicha(ticket){
     const comp = c.comprobante || {};
     const filas = [
       ['Ticket', enlace(c.ticket_url, c.ticket_id)], ['Solicitante', esc(c.solicitante||'—')],
+      ['Medio de pago', esc(c.medio_texto||'—')],
       ['Estado', `<span class="pill ${CLASE[c.estado]||''}">${esc(c.estado_texto)}</span>`],
       ['Veredicto · acción', esc((c.veredicto||'—')+' · '+(c.accion||'—'))],
-      ['Comprobante', comp.importe ? esc(`${comp.importe} · ${comp.fecha||'s/f'} · ${comp.contraparte||'s/contraparte'}`) : '—'],
+      ['Comprobante', comp.importe ? esc(comp.medio_pago==='ECHEQ'
+        ? `${comp.importe} · eCheq ${comp.numero_echeq||'s/n'} · CUIT ${comp.cuit_emisor||'s/cuit'}`
+        : `${comp.importe} · ${comp.fecha||'s/f'} · ${comp.contraparte||'s/contraparte'}`) : '—'],
       ['Fila del Excel', esc(c.movimiento_fila ?? '—') + (c.writeback_ok ? ' · marcada por el agente' : '')],
       ['Confirmado antes en', esc(c.confirmado_en_ticket||'—')],
       ['Motivo', esc(sinFirma(c.motivo)||'—')],

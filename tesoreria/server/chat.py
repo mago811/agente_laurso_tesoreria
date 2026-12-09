@@ -12,7 +12,7 @@ import unicodedata
 
 from data.db import Repositorio
 from graph.state import Status
-from server.consultas import ETIQUETA_ESTADO, kpis
+from server.consultas import ETIQUETA_ESTADO, ETIQUETA_MEDIO, kpis
 from servicedesk.motivos import FIRMA
 
 MAX_LISTADO = 15
@@ -21,8 +21,9 @@ AYUDA = (
     "Puedo responderle sobre los casos que gestiono. Pruebe con:\n"
     "· «resumen» — totales por resultado\n"
     "· «¿qué requiere revisión?» — escalados, conflictos y errores\n"
-    "· «pendientes» — pagos que esperan la carga del Excel\n"
-    "· «conflictos» — marcas del Excel a revisar\n"
+    "· «pendientes» — pagos que esperan actualización de movimientos o cartera\n"
+    "· «echeqs» — pedidos recibidos por eCheq\n"
+    "· «conflictos» — marcas a revisar\n"
     "· «estado del ticket T-1003» — detalle de un caso\n"
     "· «¿cuándo es el próximo ciclo?»"
 )
@@ -54,6 +55,8 @@ def _listado(repo: Repositorio, estados: tuple[str, ...], titulo: str, vacio: st
 
 def _detalle(c: dict) -> str:
     lineas = [f"Ticket {c['ticket_id']}: {ETIQUETA_ESTADO.get(c['estado'], c['estado'])}."]
+    if c.get("medio_pago"):
+        lineas.append(f"Medio: {ETIQUETA_MEDIO.get(c['medio_pago'], c['medio_pago'])}.")
     if c["veredicto"]:
         lineas.append(f"Veredicto: {c['veredicto']}" + (f" · acción: {c['accion']}" if c["accion"] else "") + ".")
     if c["motivo"]:
@@ -123,6 +126,15 @@ def responder(repo: Repositorio, mensaje: str, estado_ciclo: dict | None = None)
         return _detalle(caso)
     if ticket and "ticket" in texto:
         return f"No consta ningún caso con el ticket {ticket}."
+    if "echeq" in texto:
+        echeqs = [c for c in repo.listar_casos() if c.get("medio_pago") == "ECHEQ"]
+        if not echeqs:
+            return "No hay pedidos de eCheq registrados todavía."
+        lineas = [f"Pedidos con eCheq ({len(echeqs)}):"]
+        for c in echeqs[:MAX_LISTADO]:
+            lineas.append(f"· {c['ticket_id']} — {ETIQUETA_ESTADO.get(c['estado'], c['estado'])}"
+                          + (f" · {c['veredicto']}" if c["veredicto"] else ""))
+        return "\n".join(lineas)
     if "conflict" in texto:
         return _listado(repo, (Status.CONFLICTO.value,), "Casos en conflicto",
                         "No hay ningún caso en conflicto.")

@@ -3,9 +3,9 @@
 Documento de respuesta al requerimiento previo a la aprobación. Cada punto se responde de forma
 exacta y trazable contra el diseño aprobado ([spec](../spec/tesoreria_spec.md) + [plan](../plan/tesoreria_implementation_plan.md)).
 
-> **Estado de la solución:** diseño aprobado (spec + plan). **Aún NO construida ni desplegada.**
-> Las respuestas describen el diseño comprometido; donde algo depende de una decisión del cliente,
-> se indica explícitamente.
+> **Estado de la solución:** Fases 0 a 6 y soporte eCheqs v1 construidos y validados con **datos mockeados**
+> (180+ tests automatizados). **Aún NO desplegada en producción.** Pendiente: adaptador real del service desk,
+> fuente real de cartera de eCheqs, guía de servicio de Windows y revisión de seguridad previa a producción.
 
 ---
 
@@ -38,10 +38,11 @@ Excel unificado de movimientos bancarios** y **aprueba o rechaza** el pedido, de
 
 - **Información financiera (sensible):**
   - **Movimientos bancarios unificados** (el Excel): fecha, importe, contraparte, CBU/cuenta, referencia.
-  - **Comprobantes de pago** adjuntos al pedido: importe, fecha, nro de operación/referencia, contraparte, CBU/cuenta, banco.
+  - **Cartera de eCheqs recibidos** (solo lectura local): número, CUIT emisor, importe, estado, fechas.
+  - **Comprobantes de pago** adjuntos al pedido: importe, fecha, nro de operación/referencia/eCheq, contraparte, CBU/CUIT, banco.
 - **Datos operativos:** identificador del pedido/ticket y solicitante (los provee el service desk).
 - **Alcance del tratamiento:**
-  - El **Excel completo de movimientos se procesa solo localmente** (lectura) y **nunca sale** del entorno del cliente.
+  - El **Excel completo de movimientos y la cartera de eCheqs se procesan solo localmente** (lectura) y **nunca salen** del entorno del cliente.
   - Lo único que se envía a un servicio externo (proveedor LLM) son **los campos de un (1) comprobante por caso**, para su extracción/lectura (OCR). No se envían movimientos bancarios ni el Excel.
 - No se procesan datos de tarjetas, contraseñas de home-banking ni credenciales bancarias.
 
@@ -83,7 +84,7 @@ Todo el almacenamiento es **on-premise**, dentro del contenedor en infraestructu
 - **Base de datos:** SQLite o PostgreSQL **local** (en el contenedor).
 - **Integración service desk:** conector vía **API REST** contra el **"Service Desk"** interno de la empresa;
   el conector es modular y se implementa contra la API que exponga esa plataforma.
-- **Empaquetado:** Docker + docker-compose.
+- **Empaquetado / ejecución:** Servicio de Windows con entorno virtual de Python (actualización desde diseño inicial Docker; VM Windows sin Docker).
 - **No utiliza** servicios de nube para hosting/estado/correo (no Vercel, no base en la nube, no envío de correo por el agente; las notificaciones las dispara el propio service desk).
 
 ## 7. Requerimientos de instalación y permisos
@@ -102,9 +103,9 @@ Todo el almacenamiento es **on-premise**, dentro del contenedor en infraestructu
 
 ## 8. Evidencia de pruebas o revisión de seguridad
 
-- **Situación actual (declarada con transparencia):** la solución está en **etapa de diseño aprobado**,
-  **todavía no se construyó ni desplegó**. Por lo tanto **no existe aún evidencia de pruebas ejecutadas
-  ni de una revisión de seguridad realizada.** No se reporta ninguna prueba como hecha.
+- **Situación actual (declarada con transparencia):** las fases 0 a 6 y el soporte eCheqs v1 ya están
+  construidos y validados contra **datos ficticios/mockeados**. **No se han procesado datos reales ni se ha
+  desplegado en la VM productiva**, y **todavía no se realizó la revisión de seguridad previa a producción.**
 - **Desarrollo y validación con datos mockeados:** el sistema se construye y prueba **sin datos reales**;
   el Excel real solo se usa en la solución offline ya validada. **Antes del pase a producción, la solución
   se somete a una revisión de seguridad.**

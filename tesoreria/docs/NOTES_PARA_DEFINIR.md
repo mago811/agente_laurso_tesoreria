@@ -5,7 +5,7 @@ técnico. En el código, los puntos afectados llevan `[VERIFICAR]` / `[ABIERTO]`
 
 Prioridad: 🔴 bloqueante de producción · 🟠 seguridad · 🟡 negocio · 🔵 fuera de alcance.
 
-_Última actualización: 2026-12-06 (decisiones de eCheqs, Interbanking e InvGate; fases 0 a 6 construidas)._
+_Última actualización: 2026-12-07 (diseño de eCheqs definido; ver §eCheqs y §14)._
 
 ---
 
@@ -26,6 +26,25 @@ _Última actualización: 2026-12-06 (decisiones de eCheqs, Interbanking e InvGat
   InterAPIs consultivas a una base local en la VM, en vez del Excel en SharePoint (ver la respuesta a Seguridad).
 - **Service desk:** probablemente **InvGate** (por confirmar con una captura). Las personas entran con doble factor;
   el agente necesita **credenciales OAuth de aplicación** creadas por Sistemas, con permisos mínimos.
+
+---
+
+## eCheqs — decisiones y pendientes del diseño (2026-12-07)
+
+Diseño aprobado en [`docs/diseno/echeqs.md`](diseno/echeqs.md), listo para implementar desde el adaptador `mock`.
+
+**Definido el 2026-12-07:**
+- **Fuente inicial:** desarrollar contra el adaptador `mock` mientras se confirma con Interbanking si InterAPIs devuelve la cartera.
+- **Comprobante eCheq:** trae número de eCheq, CUIT emisor, importe y fecha; a veces trae `id_echeq` (opcional para corroborar/desempatar).
+- **Repudiado / anulado antes de aprobar:** escalar a Tesorería (`DUDOSO`), no rechazar directo.
+- **Cheques en papel:** leerlos con OCR como un comprobante más (`CHEQUE_FISICO` extrayendo todos sus campos).
+- **Frescura:** **1 día hábil** para cartera de eCheqs y bajar también a **1 día hábil** en transferencias (§14).
+- **Estados «recibido»:** lista configurable por env (`EMITIDO-PENDIENTE`, `ACTIVO`, `ACTIVO-PENDIENTE`, `CUSTODIA`, `DEPOSITADO`, `PAGADO`, `ENDOSADO`); cualquier estado desconocido escala como `DUDOSO`.
+
+**Pendiente:**
+- 🔴 **Fuente real de la cartera:** confirmar si InterAPIs la devuelve; si no, definir export de la banca online (formato) o botón «Recibido en cartera» en el panel.
+- 🟡 **Capturas de ejemplo:** conseguir 2 o 3 comprobantes de eCheq (con datos tapados o ficticios) para ajustar el prompt.
+- 🟠 **Seguridad:** la cartera es una fuente nueva de datos financieros (queda en la VM, no va al LLM). Informarlo junto con el cambio a servicio de Windows (§7).
 
 ---
 
@@ -125,9 +144,9 @@ _Última actualización: 2026-12-06 (decisiones de eCheqs, Interbanking e InvGat
 13. **"Diferencia pequeña" de importe** (`REGLA_DIFERENCIA_DUDOSO_PCT`, hoy 2 %). El spec no la
     cuantifica: hasta ese porcentaje el caso se escala como DUDOSO en vez de rechazarse. `[VERIFICAR]`
 
-14. **Guardrail de frescura.** Se implementó **más conservador** que el spec: un "no figura" firme
-    exige que el Excel tenga movimientos hasta **fecha del pago + 3 días hábiles** (el spec decía
-    "≥ fecha del pago"). Evita rechazar un pago cuya acreditación todavía no se cargó. `[VERIFICAR]`
+14. **Guardrail de frescura.** Se definió el 2026-12-07 en **1 día hábil** (`REGLA_FRESCURA_DIAS_HABILES=1`,
+    bajado desde 3) tanto para transferencias como para eCheqs: un `NO_FIGURA` firme exige movimientos hasta
+    **fecha del pago + 1 día hábil** (evita rechazar un pago cuya acreditación todavía no se cargó).
 
 15. **Dos pagos iguales, uno ya confirmado.** Si el comprobante coincide con un movimiento libre
     **y** con otro ya marcado (mismo importe y contraparte, sin referencia que los distinga), se

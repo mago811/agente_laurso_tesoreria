@@ -118,7 +118,7 @@ def test_openai_envia_imagen_como_image_url(tmp_path):
 def test_fallo_de_api_es_error_tecnico_no_ilegible(tmp_path):
     png = tmp_path / "comp.png"
     png.write_bytes(b"\x89PNG")
-    error = APIConnectionError(request=SimpleNamespace(method="POST", url="https://api.openai.com"))
+    error = APIConnectionError(request=SimpleNamespace(method="POST", url="https://api.openai.com", headers={}))
     with pytest.raises(ExtractorError):
         OpenAIExtractor("sk-test", "gpt-4o", cliente=ClienteFalso(error=error)).extraer(png)
 

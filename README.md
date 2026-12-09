@@ -7,6 +7,7 @@ empresa y al LLM solo van los campos de un comprobante por caso.
 
 - Diseño: [spec](tesoreria/docs/spec/tesoreria_spec.md) · [plan](tesoreria/docs/plan/tesoreria_implementation_plan.md) · [respuesta a Seguridad](tesoreria/docs/seguridad/respuesta_seguridad_infosec.md)
 - Decisiones abiertas: [NOTES_PARA_DEFINIR](tesoreria/docs/NOTES_PARA_DEFINIR.md)
+- Propuesta en revisión: [diseño de eCheqs](tesoreria/docs/diseno/echeqs.md) · historial de sesiones: [BITACORA](BITACORA.md)
 - Traspaso para seguir en otra sesión (Antigravity): [TRASPASO_ANTIGRAVITY](tesoreria/docs/TRASPASO_ANTIGRAVITY.md)
 
 ## Estado

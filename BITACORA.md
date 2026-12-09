@@ -44,4 +44,18 @@ Una entrada por sesión de trabajo: qué se pidió, qué se cambió, qué puede 
 - **Verificación:** `pytest` → **170 passed**; smoke real con `OpenAIExtractor` (`gpt-4o`) sobre
   `comprobante_T-1001.pdf` ficticio → extracción 100 % correcta.
 - **Cómo volver atrás:** no mergear el PR del Paso 1 o revertir en `main`.
-- **Pendiente:** Paso 2 (`cartera/` con interfaz `CarteraEcheqs` + adaptador mock + `sembrar_mock.py`).
+---
+
+## 2026-12-09 — eCheqs Paso 2: paquete cartera/ con adaptador mock
+
+- **Pedido:** avanzar en paralelo con el Paso 2 del diseño de eCheqs.
+- **Cambios (rama `feat/echeqs-paso2`, desde `feat/echeqs-paso1`):**
+  - `tesoreria/cartera/`: nuevo paquete con `CarteraEcheqs`, `EcheqRecibido`, `CarteraError`,
+    `CarteraNoDisponible` (`interfaz.py`), `MockCarteraEcheqs` (`adapters/mock.py`) y `crear_cartera` (`factory.py`).
+  - `tesoreria/config.py` y `tesoreria/.env.example`: `CARTERA_KIND`, `CARTERA_ESTADOS_RECIBIDO`,
+    `CARTERA_ESTADOS_INVALIDOS` y `REGLA_ECHEQ_FRESCURA_DIAS_HABILES=1`.
+  - `tesoreria/scripts/sembrar_mock.py`: agregado `sembrar_cartera` para generar `runtime/mock/cartera_echeqs.json`.
+  - `tesoreria/tests/test_cartera.py`: tests de lectura, filtrado por fecha, errores de sistema y config.
+- **Verificación:** `pytest` → **173 passed**.
+- **Cómo volver atrás:** no mergear el PR del Paso 2 o revertir en `main`.
+- **Pendiente:** Paso 3 (`matcher_echeq.py` + tabla `confirmaciones_echeq` + dedup) y push de las ramas a GitHub.

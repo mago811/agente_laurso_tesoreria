@@ -127,6 +127,7 @@ def sembrar(runtime_dir: Path, tenant: str = "Garantizar") -> Path:
         else:
             viejo.unlink()
     generar_excel(runtime_dir / "mock" / "movimientos_mock.xlsx")
+    sembrar_cartera(runtime_dir / "mock" / "cartera_echeqs.json")
     for base in ("tesoreria.db", "checkpoints.db"):
         (runtime_dir / base).unlink(missing_ok=True)
 
@@ -167,6 +168,49 @@ def sembrar(runtime_dir: Path, tenant: str = "Garantizar") -> Path:
     ruta_registro = runtime_dir / "mock" / "comprobantes_mock.json"
     ruta_registro.write_text(json.dumps(registro, ensure_ascii=False, indent=2), encoding="utf-8")
     return carpeta_sd
+
+
+def sembrar_cartera(ruta_json: Path) -> Path:
+    """Genera una cartera ficticia de eCheqs recibidos para desarrollo y pruebas."""
+    ruta_json = Path(ruta_json)
+    ruta_json.parent.mkdir(parents=True, exist_ok=True)
+    datos = {
+        "actualizada_hasta": "2026-10-23T18:00:00",
+        "echeqs": [
+            {
+                "id_echeq": "ECQ-MOCK-001",
+                "numero": "00012345",
+                "cuit_emisor": "30-71234567-1",
+                "importe": "120000.00",
+                "fecha_emision": "2026-10-15",
+                "fecha_pago": "2026-11-15",
+                "estado": "ACTIVO",
+                "banco": "Banco Ficticio",
+            },
+            {
+                "id_echeq": "ECQ-MOCK-002",
+                "numero": "00012346",
+                "cuit_emisor": "20-12345678-6",
+                "importe": "85500.00",
+                "fecha_emision": "2026-10-18",
+                "fecha_pago": "2026-11-18",
+                "estado": "EMITIDO-PENDIENTE",
+                "banco": "Banco Galicia",
+            },
+            {
+                "id_echeq": "ECQ-MOCK-003",
+                "numero": "00012347",
+                "cuit_emisor": "30-71234567-1",
+                "importe": "42000.00",
+                "fecha_emision": "2026-10-19",
+                "fecha_pago": "2026-11-19",
+                "estado": "REPUDIADO",
+                "banco": "Banco Nación",
+            },
+        ],
+    }
+    ruta_json.write_text(json.dumps(datos, ensure_ascii=False, indent=2), encoding="utf-8")
+    return ruta_json
 
 
 if __name__ == "__main__":

@@ -4,11 +4,13 @@ from decimal import Decimal
 
 import pytest
 
+from cartera.interfaz import EcheqRecibido
 from matching.dedup import marca_control
-from matching.modelos import Comprobante, Movimiento, ResultadoMatch, Veredicto
+from matching.modelos import Comprobante, MedioPago, Movimiento, ResultadoMatch, Veredicto
 from servicedesk.motivos import (
     FIRMA,
     formatear_importe,
+    motivo_cheque_fisico,
     motivo_error_tecnico,
     motivo_imputado_en_revision,
     motivo_pendiente_vencido,
@@ -87,3 +89,27 @@ def test_no_filtra_datos_de_otros_movimientos_ni_texto_del_comprobante():
 def test_todos_los_textos_formales_sin_voseo_y_firmados(texto):
     assert not _VOSEO.search(texto)
     assert texto.endswith(FIRMA)
+
+
+def test_motivos_echeq_y_cheque_fisico():
+    e = EcheqRecibido(
+        numero="00012345", cuit_emisor="30712345671", importe=Decimal("120000.00"), estado="ACTIVO",
+    )
+    c = Comprobante(
+        importe=Decimal("120000.00"), fecha=date(2026, 10, 15),
+        medio_pago=MedioPago.ECHEQ, numero_echeq="00012345", cuit_emisor="30-71234567-1",
+    )
+    ok = redactar_motivo(ResultadoMatch(Veredicto.CONFIRMADO, echeq=e), c)
+    assert "eCheq n.º 00012345" in ok and "$ 120.000,00" in ok and "cartera" in ok
+    dup = redactar_motivo(ResultadoMatch(Veredicto.YA_CONFIRMADO, echeq=e, confirmado_en_ticket="T-10"), c)
+    assert "eCheq confirmado anteriormente en el ticket #T-10" in dup
+    nf = redactar_motivo(ResultadoMatch(Veredicto.NO_FIGURA), c, cobertura_hasta=date(2026, 10, 23))
+    assert "cartera de eCheqs" in nf and "23/10/2026" in nf
+    dud = redactar_motivo(ResultadoMatch(Veredicto.DUDOSO, echeq=EcheqRecibido(
+        numero="00012345", cuit_emisor="30712345671", importe=Decimal("120000.00"), estado="REPUDIADO",
+    )), c)
+    assert "REPUDIADO" in dud and "Tesorería" in dud
+    fis = motivo_cheque_fisico(Comprobante(importe=Decimal("50000.00"), numero_echeq="9988"))
+    assert "cheque en papel" in fis and "n.º 9988" in fis and "$ 50.000,00" in fis
+    for txt in (ok, dup, nf, dud, fis):
+        assert not _VOSEO.search(txt) and txt.endswith(FIRMA)

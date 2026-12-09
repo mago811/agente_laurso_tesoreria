@@ -10,6 +10,7 @@ from decimal import Decimal
 from enum import Enum
 from typing import TypedDict
 
+from cartera.interfaz import EcheqRecibido
 from matching.modelos import Comprobante, MedioPago, Movimiento
 
 
@@ -45,12 +46,15 @@ class CasoState(TypedDict, total=False):
     estado: str
     adjunto_ref: str | None        # ruta local del comprobante descargado
     comprobante: dict | None
+    medio_pago: str | None
     veredicto: str | None
     accion: str | None
     motivo: str | None
     detalle: str | None            # explicación técnica del veredicto (auditoría / dashboard, no va al ticket)
     movimiento_match: dict | None
     candidatos_match: list[dict]
+    echeq_match: dict | None
+    candidatos_echeq: list[dict]
     confirmado_en_ticket: str | None
     writeback_ok: bool
     resuelto_por: str | None       # agente | humano | externo
@@ -112,3 +116,29 @@ def movimiento_de_dict(d: dict) -> Movimiento:
     return Movimiento(fila=d["fila"], fecha=date.fromisoformat(d["fecha"]), importe=Decimal(d["importe"]),
                       contraparte=d.get("contraparte", ""), cbu=d.get("cbu", ""), referencia=d.get("referencia", ""),
                       control=d.get("control", ""))
+
+
+def echeq_a_dict(e: EcheqRecibido) -> dict:
+    return {
+        "id_echeq": e.id_echeq,
+        "numero": e.numero,
+        "cuit_emisor": e.cuit_emisor,
+        "importe": str(e.importe),
+        "fecha_emision": e.fecha_emision.isoformat() if e.fecha_emision else None,
+        "fecha_pago": e.fecha_pago.isoformat() if e.fecha_pago else None,
+        "estado": e.estado,
+        "banco": e.banco,
+    }
+
+
+def echeq_de_dict(d: dict) -> EcheqRecibido:
+    return EcheqRecibido(
+        id_echeq=d.get("id_echeq", ""),
+        numero=d["numero"],
+        cuit_emisor=d["cuit_emisor"],
+        importe=Decimal(d["importe"]),
+        fecha_emision=date.fromisoformat(d["fecha_emision"]) if d.get("fecha_emision") else None,
+        fecha_pago=date.fromisoformat(d["fecha_pago"]) if d.get("fecha_pago") else None,
+        estado=d.get("estado", ""),
+        banco=d.get("banco", ""),
+    )

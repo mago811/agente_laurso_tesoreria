@@ -26,6 +26,8 @@ from datetime import date, datetime
 from pathlib import Path
 
 from ai_agents.extractor import ExtractorComprobante
+from cartera.factory import crear_cartera
+from cartera.interfaz import CarteraEcheqs, CarteraNoDisponible
 from config import Config
 from data.db import Repositorio
 from data.excel_io import (
@@ -42,15 +44,19 @@ from graph.state import (
     Status,
     comprobante_a_dict,
     comprobante_de_dict,
+    echeq_a_dict,
+    echeq_de_dict,
     movimiento_a_dict,
     movimiento_de_dict,
 )
 from matching.dedup import aplicar_confirmaciones_registradas, ticket_de_marca
 from matching.dias_habiles import distancia_habil
 from matching.matcher import verificar as verificar_comprobante
-from matching.modelos import Veredicto
+from matching.matcher_echeq import verificar_echeq
+from matching.modelos import MedioPago, ResultadoMatch, Veredicto
 from servicedesk.connector import Accion, ServiceDeskConnector, Ticket
 from servicedesk.motivos import (
+    motivo_cheque_fisico,
     motivo_error_tecnico,
     motivo_imputado_en_revision,
     motivo_pendiente_vencido,
@@ -61,7 +67,7 @@ from servicedesk.motivos import (
 log = logging.getLogger(__name__)
 
 MAX_ERRORES_TECNICOS = 5
-_ERRORES_DE_SISTEMA = (ExcelNoDisponible, ExcelEstructuraInvalida)
+_ERRORES_DE_SISTEMA = (ExcelNoDisponible, ExcelEstructuraInvalida, CarteraNoDisponible)
 
 ACCION_POR_VEREDICTO = {
     Veredicto.CONFIRMADO: AccionCaso.APROBAR,
@@ -81,6 +87,7 @@ class Contexto:
     conector: ServiceDeskConnector
     extractor: ExtractorComprobante
     repo: Repositorio
+    cartera: CarteraEcheqs | None = None
     hoy: Callable[[], date] = field(default=date.today)
 
     @property
@@ -114,7 +121,9 @@ def crear_nodos(ctx: Contexto) -> dict[str, Callable[[CasoState], dict]]:
         return {"estado": Status.CONFLICTO.value, "resuelto_por": "humano",
                 "detalle": "El Excel quedó marcado, pero una persona resolvió el ticket: revisar la marca."}
 
-    def excel_marcado_por_este_caso(s: CasoState) -> bool:
+    def marcado_por_este_caso(s: CasoState) -> bool:
+        if s.get("medio_pago") == MedioPago.ECHEQ.value:
+            return bool(s.get("writeback_ok"))
         control = (s.get("movimiento_match") or {}).get("control", "")
         return bool(s.get("writeback_ok")) or ticket_de_marca(control) == s["ticket_id"]
 
@@ -140,21 +149,51 @@ def crear_nodos(ctx: Contexto) -> dict[str, Callable[[CasoState], dict]]:
 
     def extraer(s: CasoState) -> dict:
         comprobante = ctx.extractor.extraer(Path(s["adjunto_ref"]))
-        auditar(s, "EXTRAIDO", {"confianza": comprobante.confianza})
-        return {"comprobante": comprobante_a_dict(comprobante), "estado": Status.MATCHING.value}
+        auditar(s, "EXTRAIDO", {"confianza": comprobante.confianza, "medio_pago": comprobante.medio_pago.value})
+        return {
+            "comprobante": comprobante_a_dict(comprobante),
+            "medio_pago": comprobante.medio_pago.value,
+            "estado": Status.MATCHING.value,
+        }
 
     def verificar(s: CasoState) -> dict:
-        # Siempre fresco: ve las marcas de la corrida en curso. Más las confirmaciones de la base local.
-        movimientos, repuestas = aplicar_confirmaciones_registradas(leer_movimientos(ctx.cfg), ctx.repo.confirmaciones())
         comprobante = comprobante_de_dict(s["comprobante"])
         creado = datetime.fromisoformat(s["ticket_creado_en"]).date()
-        r = verificar_comprobante(comprobante, movimientos, ctx.cfg.reglas, s["ticket_id"], creado)
-        cobertura = max((m.fecha for m in movimientos), default=None)
-        accion = ACCION_POR_VEREDICTO[r.veredicto]
-        motivo = redactar_motivo(r, comprobante, cobertura_hasta=cobertura)
-        filas_resultado = {m.fila for m in [r.movimiento, *r.candidatos] if m}
-        if repuestas & filas_resultado:
-            auditar(s, "MARCA_AUSENTE_EN_EXCEL", {"filas": sorted(repuestas & filas_resultado)})
+        if comprobante.medio_pago is MedioPago.ECHEQ:
+            cartera = ctx.cartera or crear_cartera(ctx.cfg)
+            echeqs = cartera.listar_recibidos()
+            actualizacion = cartera.actualizada_hasta()
+            r = verificar_echeq(
+                comprobante, echeqs, ctx.cfg.reglas, s["ticket_id"],
+                confirmados_por_clave=ctx.repo.confirmaciones_echeq(),
+                actualizada_hasta=actualizacion,
+                fecha_ticket=creado,
+                estados_recibido=ctx.cfg.cartera_estados_recibido,
+                estados_invalidos=ctx.cfg.cartera_estados_invalidos,
+            )
+            cobertura = actualizacion.date() if actualizacion else None
+            accion = ACCION_POR_VEREDICTO[r.veredicto]
+            motivo = redactar_motivo(r, comprobante, cobertura_hasta=cobertura)
+        elif comprobante.medio_pago is MedioPago.CHEQUE_FISICO:
+            if comprobante.importe is None or comprobante.confianza.get("importe", 0.0) < ctx.cfg.reglas.confianza_minima:
+                r = ResultadoMatch(Veredicto.ILEGIBLE, faltan=["importe"], detalle="Cheque físico sin importe legible.")
+                accion = AccionCaso.RECHAZAR
+                motivo = redactar_motivo(r, comprobante)
+            else:
+                r = ResultadoMatch(Veredicto.DUDOSO, detalle="Cheque en papel extraído por OCR: requiere revisión manual.")
+                accion = AccionCaso.ESCALAR
+                motivo = motivo_cheque_fisico(comprobante)
+        else:
+            # Siempre fresco: ve las marcas de la corrida en curso. Más las confirmaciones de la base local.
+            movimientos, repuestas = aplicar_confirmaciones_registradas(leer_movimientos(ctx.cfg), ctx.repo.confirmaciones())
+            r = verificar_comprobante(comprobante, movimientos, ctx.cfg.reglas, s["ticket_id"], creado)
+            cobertura = max((m.fecha for m in movimientos), default=None)
+            accion = ACCION_POR_VEREDICTO[r.veredicto]
+            motivo = redactar_motivo(r, comprobante, cobertura_hasta=cobertura)
+            filas_resultado = {m.fila for m in [r.movimiento, *r.candidatos] if m}
+            if repuestas & filas_resultado:
+                auditar(s, "MARCA_AUSENTE_EN_EXCEL", {"filas": sorted(repuestas & filas_resultado)})
+
         if r.veredicto is Veredicto.YA_CONFIRMADO and r.confirmado_en_ticket:
             previo = ctx.repo.caso(r.confirmado_en_ticket)
             if previo and previo["estado"] == Status.CONFLICTO.value:
@@ -166,25 +205,42 @@ def crear_nodos(ctx: Contexto) -> dict[str, Callable[[CasoState], dict]]:
                 accion, motivo = AccionCaso.ESCALAR, motivo_pendiente_vencido(dias)
         auditar(s, "VEREDICTO", {
             "veredicto": r.veredicto.value, "accion": accion.value, "detalle": r.detalle,
-            "fila": r.movimiento.fila if r.movimiento else None, "candidatos": [m.fila for m in r.candidatos],
+            "medio_pago": comprobante.medio_pago.value,
+            "fila": r.movimiento.fila if r.movimiento else None,
+            "candidatos": [m.fila for m in r.candidatos],
+            "echeq": r.echeq.numero if r.echeq else None,
+            "candidatos_echeq": [e.numero for e in r.candidatos_echeq],
             "diferencia": str(r.diferencia) if r.diferencia is not None else None,
         })
         return {
+            "medio_pago": comprobante.medio_pago.value,
             "veredicto": r.veredicto.value,
             "accion": accion.value,
             "motivo": motivo,
             "detalle": r.detalle,
             "movimiento_match": movimiento_a_dict(r.movimiento) if r.movimiento else None,
             "candidatos_match": [movimiento_a_dict(m) for m in r.candidatos],
+            "echeq_match": echeq_a_dict(r.echeq) if r.echeq else None,
+            "candidatos_echeq": [echeq_a_dict(e) for e in r.candidatos_echeq],
             "confirmado_en_ticket": r.confirmado_en_ticket,
             "reintentos": reintentos,
         }
 
     def write_back(s: CasoState) -> dict:
         if ticket_actual(s).estado not in pendientes:
-            if excel_marcado_por_este_caso(s):  # marcado en una corrida anterior que no llegó a aprobar
+            if marcado_por_este_caso(s):  # marcado en una corrida anterior que no llegó a aprobar
                 return conflicto(s, "antes de aprobar")
-            return resuelto_por_humano(s, "antes de marcar el Excel")
+            return resuelto_por_humano(s, "antes de marcar")
+        if s.get("medio_pago") == MedioPago.ECHEQ.value:
+            echeq = echeq_de_dict(s["echeq_match"])
+            previo = ctx.repo.registrar_confirmacion_echeq(s["ticket_id"], echeq)
+            if previo is not None:
+                if s.get("revalidado"):
+                    raise RuntimeError(f"El eCheq {echeq.numero} ya fue confirmado en #{previo}.")
+                auditar(s, "REVALIDAR", {"motivo": f"eCheq ya confirmado en #{previo}"})
+                return {"writeback_ok": False, "revalidado": True}
+            auditar(s, "WRITEBACK_ECHEQ", {"numero": echeq.numero, "cuit_emisor": echeq.cuit_emisor})
+            return {"writeback_ok": True}
         movimiento = movimiento_de_dict(s["movimiento_match"])
         try:
             marcado = marcar_confirmado(ctx.cfg, movimiento, s["ticket_id"], ctx.hoy())

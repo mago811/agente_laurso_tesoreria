@@ -75,4 +75,21 @@ Una entrada por sesión de trabajo: qué se pidió, qué se cambió, qué puede 
     desempate por `id_echeq`, frescura y dedup idempotente en SQLite.
 - **Verificación:** `pytest` → **180 passed**.
 - **Cómo volver atrás:** no mergear el PR del Paso 3 o revertir en `main`.
-- **Pendiente:** Paso 4 (despacho en el grafo `verificar` / `write_back`, `CONFLICTO` generalizado y `motivos.py`) y push de las ramas a GitHub.
+---
+
+## 2026-12-09 — eCheqs Paso 4: integración en grafo, conflictos y motivos
+
+- **Pedido:** continuar con el Paso 4 del diseño de eCheqs.
+- **Cambios (rama `feat/echeqs-paso4`, desde `feat/echeqs-paso3`):**
+  - `tesoreria/graph/state.py`: `medio_pago`, `echeq_match`, `candidatos_echeq` y helpers `echeq_a_dict`/`echeq_de_dict`.
+  - `tesoreria/scripts/create_tables.sql` y `tesoreria/data/db.py`: columna `medio_pago` en `casos` (con migración automática).
+  - `tesoreria/servicedesk/motivos.py`: plantillas de eCheq (CONFIRMADO, YA_CONFIRMADO, NO_FIGURA, DUDOSO, PENDIENTE)
+    y `motivo_cheque_fisico`.
+  - `tesoreria/graph/nodes.py`: `Contexto.cartera`, `CarteraNoDisponible` como error sistémico, despacho por
+    `medio_pago` en `verificar` (`ECHEQ`, `CHEQUE_FISICO`, transferencia) y `write_back` (`confirmaciones_echeq`).
+  - `tesoreria/graph/conflictos.py`: liberar conflictos de eCheq borrando `confirmaciones_echeq`.
+  - `tesoreria/tests/test_motivos.py` y `tesoreria/tests/test_grafo_echeq.py`: cobertura end-to-end del grafo
+    para eCheqs (`ACTIVO`, `EMITIDO-PENDIENTE`, duplicado, `REPUDIADO`, `CHEQUE_FISICO`, `CONFLICTO` y falla sistémica).
+- **Verificación:** `pytest` → **183 passed**.
+- **Cómo volver atrás:** no mergear el PR del Paso 4 o revertir en `main`.
+- **Pendiente:** Paso 5 (panel/chat + actualización de spec, plan, README y respuesta a Seguridad) y push de las ramas a GitHub.

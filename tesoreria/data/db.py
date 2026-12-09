@@ -23,11 +23,11 @@ log = logging.getLogger(__name__)
 _SQL = Path(__file__).resolve().parent.parent / "scripts" / "create_tables.sql"
 _COLUMNAS_CASO = (
     "thread_id", "ticket_id", "ticket_url", "solicitante", "recibido_en", "estado", "veredicto", "accion",
-    "motivo", "comprobante_json", "movimiento_fila", "confirmado_en_ticket", "writeback_ok", "reintentos",
-    "resuelto_por",
+    "motivo", "comprobante_json", "medio_pago", "movimiento_fila", "confirmado_en_ticket", "writeback_ok",
+    "reintentos", "resuelto_por",
 )
 # Columnas añadidas después de la primera versión del esquema: se agregan a bases ya creadas.
-_MIGRACIONES = {"casos": {"resuelto_por": "TEXT"}}
+_MIGRACIONES = {"casos": {"resuelto_por": "TEXT", "medio_pago": "TEXT"}}
 
 
 def _ahora() -> str:
@@ -64,6 +64,7 @@ class Repositorio:
             "accion": caso.get("accion"),
             "motivo": caso.get("motivo"),
             "comprobante_json": json.dumps(caso["comprobante"], ensure_ascii=False) if caso.get("comprobante") else None,
+            "medio_pago": caso.get("medio_pago"),
             "movimiento_fila": (caso.get("movimiento_match") or {}).get("fila"),
             "confirmado_en_ticket": caso.get("confirmado_en_ticket"),
             "writeback_ok": int(bool(caso.get("writeback_ok"))),

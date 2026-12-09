@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS casos (
     accion               TEXT,                      -- APROBAR | RECHAZAR | ESCALAR | ESPERAR
     motivo               TEXT,
     comprobante_json     TEXT,                      -- campos extraídos + confianza (nunca el Excel)
+    medio_pago           TEXT,                      -- TRANSFERENCIA | ECHEQ | CHEQUE_FISICO | DESCONOCIDO
     movimiento_fila      INTEGER,
     confirmado_en_ticket TEXT,
     writeback_ok         INTEGER NOT NULL DEFAULT 0,

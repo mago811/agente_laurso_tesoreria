@@ -14,7 +14,7 @@ from datetime import date
 from decimal import Decimal
 
 from matching.dedup import es_marca_del_agente
-from matching.modelos import Comprobante, ResultadoMatch, Veredicto
+from matching.modelos import Comprobante, MedioPago, ResultadoMatch, Veredicto
 
 FIRMA = "— Agente de Tesorería (verificación automática)"
 
@@ -49,14 +49,23 @@ def _pago(comprobante: Comprobante | None) -> str:
     return " ".join(partes)
 
 
+def _es_echeq(r: ResultadoMatch, c: Comprobante | None) -> bool:
+    return r.echeq is not None or bool(r.candidatos_echeq) or (c is not None and c.medio_pago is MedioPago.ECHEQ)
+
+
 def _confirmado(r: ResultadoMatch) -> str:
+    if r.echeq is not None:
+        return (f"Pago verificado: el eCheq n.º {r.echeq.numero} por {formatear_importe(r.echeq.importe)} "
+                f"figura recibido en la cartera de Tesorería. Se aprueba el pedido.")
     m = r.movimiento
     return (f"Pago verificado: el importe de {formatear_importe(m.importe)} figura acreditado en los "
             f"movimientos de Tesorería con fecha {formatear_fecha(m.fecha)}. Se aprueba el pedido.")
 
 
 def _ya_confirmado(r: ResultadoMatch) -> str:
-    if r.movimiento and es_marca_del_agente(r.movimiento.control) and r.confirmado_en_ticket:
+    if r.echeq is not None and r.confirmado_en_ticket:
+        origen = f"eCheq confirmado anteriormente en el ticket #{r.confirmado_en_ticket}."
+    elif r.movimiento and es_marca_del_agente(r.movimiento.control) and r.confirmado_en_ticket:
         origen = f"Pago confirmado anteriormente en el ticket #{r.confirmado_en_ticket}."
     else:
         origen = "Este pago ya figura registrado como imputado en los movimientos de Tesorería."
@@ -64,7 +73,14 @@ def _ya_confirmado(r: ResultadoMatch) -> str:
             f"distinto, abra un nuevo pedido adjuntando el comprobante correspondiente.")
 
 
-def _no_figura(c: Comprobante | None, cobertura_hasta: date | None) -> str:
+def _no_figura(r: ResultadoMatch, c: Comprobante | None, cobertura_hasta: date | None) -> str:
+    if _es_echeq(r, c):
+        revisado = f" (cartera revisada hasta el {formatear_fecha(cobertura_hasta)})" if cobertura_hasta else ""
+        num = f" n.º {c.numero_echeq}" if c and c.numero_echeq else ""
+        imp = f" por {formatear_importe(c.importe)}" if c and c.importe is not None else ""
+        return (f"No se ha encontrado en la cartera de eCheqs de Tesorería el eCheq{num}{imp}{revisado}. "
+                f"Se rechaza el pedido. Si el eCheq se emitió a favor de la empresa, compruebe los datos "
+                f"del comprobante o póngase en contacto con Tesorería.")
     revisado = f" (movimientos revisados hasta el {formatear_fecha(cobertura_hasta)})" if cobertura_hasta else ""
     return (f"No se ha encontrado en los movimientos de Tesorería {_pago(c)}{revisado}. Se rechaza el "
             f"pedido. Si el pago se realizó, compruebe los datos del comprobante o póngase en contacto "
@@ -79,6 +95,17 @@ def _ilegible(r: ResultadoMatch) -> str:
 
 
 def _dudoso(r: ResultadoMatch) -> str:
+    if r.echeq is not None or r.candidatos_echeq:
+        if r.diferencia:
+            razon = f"el importe del eCheq en cartera difiere en {formatear_importe(r.diferencia)} del indicado en el comprobante"
+        elif len(r.candidatos_echeq) > 1:
+            razon = "varios eCheqs en cartera coinciden con el comprobante"
+        elif r.echeq is not None and r.echeq.estado:
+            razon = f"el eCheq figura en cartera en estado {r.echeq.estado}"
+        else:
+            razon = "la coincidencia con la cartera de eCheqs es solo parcial"
+        return (f"El comprobante del eCheq necesita una revisión manual: {razon}. Se ha derivado a Tesorería, "
+                f"que resolverá el pedido.")
     if r.diferencia:
         razon = f"el importe acreditado difiere en {formatear_importe(r.diferencia)} del indicado en el comprobante"
     elif len(r.candidatos) > 1:
@@ -89,7 +116,11 @@ def _dudoso(r: ResultadoMatch) -> str:
             f"resolverá el pedido.")
 
 
-def _pendiente(cobertura_hasta: date | None) -> str:
+def _pendiente(r: ResultadoMatch, c: Comprobante | None, cobertura_hasta: date | None) -> str:
+    if _es_echeq(r, c):
+        actualizados = f" (cartera actualizada hasta el {formatear_fecha(cobertura_hasta)})" if cobertura_hasta else ""
+        return (f"El eCheq todavía no figura en la cartera de Tesorería{actualizados}. Se volverá a "
+                f"comprobar automáticamente; no es necesario que haga nada por ahora.")
     actualizados = f" (actualizados hasta el {formatear_fecha(cobertura_hasta)})" if cobertura_hasta else ""
     return (f"El pago todavía no figura en los movimientos de Tesorería{actualizados}. Se volverá a "
             f"comprobar automáticamente; no es necesario que haga nada por ahora.")
@@ -101,20 +132,20 @@ def redactar_motivo(
     *,
     cobertura_hasta: date | None = None,
 ) -> str:
-    """Texto del comentario/motivo para el ticket. `cobertura_hasta` = última fecha cargada en el Excel."""
+    """Texto del comentario/motivo para el ticket. `cobertura_hasta` = última fecha cargada en la fuente."""
     v = resultado.veredicto
     if v is Veredicto.CONFIRMADO:
         texto = _confirmado(resultado)
     elif v is Veredicto.YA_CONFIRMADO:
         texto = _ya_confirmado(resultado)
     elif v is Veredicto.NO_FIGURA:
-        texto = _no_figura(comprobante, cobertura_hasta)
+        texto = _no_figura(resultado, comprobante, cobertura_hasta)
     elif v is Veredicto.ILEGIBLE:
         texto = _ilegible(resultado)
     elif v is Veredicto.DUDOSO:
         texto = _dudoso(resultado)
     else:
-        texto = _pendiente(cobertura_hasta)
+        texto = _pendiente(resultado, comprobante, cobertura_hasta)
     return _firmar(texto)
 
 
@@ -142,3 +173,14 @@ def motivo_imputado_en_revision() -> str:
 def motivo_reabierto_ya_aprobado() -> str:
     return _firmar("Este pedido ya se aprobó anteriormente tras verificar el pago. Se ha derivado a Tesorería "
                    "para que revise el motivo de la reapertura.")
+
+
+def motivo_cheque_fisico(comprobante: Comprobante | None = None) -> str:
+    detalles = []
+    if comprobante and comprobante.numero_echeq:
+        detalles.append(f"n.º {comprobante.numero_echeq}")
+    if comprobante and comprobante.importe is not None:
+        detalles.append(f"por {formatear_importe(comprobante.importe)}")
+    sufijo = f" ({', '.join(detalles)})" if detalles else ""
+    return _firmar(f"El comprobante corresponde a un cheque en papel{sufijo}. Se ha derivado a Tesorería "
+                   f"para su revisión manual.")

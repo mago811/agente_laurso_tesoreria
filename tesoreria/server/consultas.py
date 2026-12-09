@@ -10,11 +10,18 @@ ETIQUETA_ESTADO = {
     Status.TOMADO.value: "en proceso",
     Status.ESPERANDO_COMPROBANTE.value: "esperando comprobante",
     Status.MATCHING.value: "en proceso",
-    Status.PENDIENTE.value: "pendiente de carga del Excel",
+    Status.PENDIENTE.value: "pendiente de actualización",
     Status.ESCALADO.value: "escalado a Tesorería",
     Status.CERRADO.value: "cerrado",
     Status.CONFLICTO.value: "conflicto: revisar la marca",
     Status.ERROR.value: "error técnico (se reintenta)",
+}
+
+ETIQUETA_MEDIO = {
+    "TRANSFERENCIA": "Transferencia",
+    "ECHEQ": "eCheq",
+    "CHEQUE_FISICO": "Cheque físico",
+    "DESCONOCIDO": "Transferencia / otro",
 }
 
 # Pestañas de la tabla del panel → estados que muestran (None = todos).
@@ -27,14 +34,14 @@ VISTAS: dict[str, tuple[str, ...] | None] = {
 }
 
 # Campos del caso que se envían al panel (sin rutas locales ni JSON crudo).
-_CAMPOS_TABLA = ("ticket_id", "ticket_url", "solicitante", "recibido_en", "estado", "veredicto", "accion",
-                 "motivo", "movimiento_fila", "confirmado_en_ticket", "writeback_ok", "resuelto_por",
+_CAMPOS_TABLA = ("ticket_id", "ticket_url", "solicitante", "recibido_en", "medio_pago", "estado", "veredicto",
+                 "accion", "motivo", "movimiento_fila", "confirmado_en_ticket", "writeback_ok", "resuelto_por",
                  "reintentos", "actualizado_en")
 
 
 def kpis(repo: Repositorio) -> dict[str, int]:
     c = repo.conteos()
-    estado, veredicto, accion = c["estado"], c["veredicto"], c["accion"]
+    estado, veredicto, accion, medio = c["estado"], c["veredicto"], c["accion"], c.get("medio", {})
     return {
         "total": sum(estado.values()),
         "aprobados": accion.get("APROBAR", 0),
@@ -48,6 +55,8 @@ def kpis(repo: Repositorio) -> dict[str, int]:
         "escalados": estado.get(Status.ESCALADO.value, 0),
         "conflictos": estado.get(Status.CONFLICTO.value, 0),
         "errores": estado.get(Status.ERROR.value, 0),
+        "echeqs": medio.get("ECHEQ", 0),
+        "transferencias": medio.get("TRANSFERENCIA", 0),
     }
 
 
@@ -55,6 +64,7 @@ def _fila(caso: dict) -> dict:
     fila = {k: caso.get(k) for k in _CAMPOS_TABLA}
     fila["writeback_ok"] = bool(fila["writeback_ok"])
     fila["estado_texto"] = ETIQUETA_ESTADO.get(caso.get("estado"), caso.get("estado"))
+    fila["medio_texto"] = ETIQUETA_MEDIO.get(caso.get("medio_pago") or "", "—")
     return fila
 
 

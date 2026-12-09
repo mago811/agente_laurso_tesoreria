@@ -1,9 +1,9 @@
 # Agente Tesorería (Laurso · Garantizar)
 
-Verifica los comprobantes de pago que llegan como pedidos al service desk contra el Excel
-unificado de movimientos bancarios y **aprueba o rechaza** el ticket con su motivo. La propia
-plataforma envía los avisos. Corre **on-premise** en una VM Windows; el Excel nunca sale de la
-empresa y al LLM solo van los campos de un comprobante por caso.
+Verifica los comprobantes de pago (transferencias y eCheqs) que llegan como pedidos al service desk
+contra los movimientos bancarios (Excel) o la cartera de eCheqs y **aprueba o rechaza** el ticket con su
+motivo. La propia plataforma envía los avisos. Corre **on-premise** en una VM Windows; los movimientos
+y la cartera nunca salen de la empresa y al LLM solo van los campos de un comprobante por caso.
 
 - Diseño: [spec](tesoreria/docs/spec/tesoreria_spec.md) · [plan](tesoreria/docs/plan/tesoreria_implementation_plan.md) · [respuesta a Seguridad](tesoreria/docs/seguridad/respuesta_seguridad_infosec.md)
 - Decisiones abiertas: [NOTES_PARA_DEFINIR](tesoreria/docs/NOTES_PARA_DEFINIR.md)
@@ -16,9 +16,10 @@ empresa y al LLM solo van los campos de un comprobante por caso.
 |---|---|
 | F0 Bootstrap · F1 Excel (lectura + write-back) · F4 Matching + dedup | ✅ con tests |
 | F2 Conector service desk | ✅ interfaz + adaptador mock · ⏳ adaptador real (plataforma por confirmar) |
-| F3 Extractor del comprobante + motivos del ticket | ✅ OpenAI + mock, con tests · ⏳ prueba con el modelo real |
+| F3 Extractor del comprobante + motivos del ticket | ✅ OpenAI + mock, con tests · ✅ probado con `gpt-4o` sobre comprobante ficticio |
 | F5 Grafo + ciclo de poll (checkpointer SQLite, idempotencia L13/L14, reconciliación) | ✅ con tests |
 | F6 Servidor + scheduler horario + panel (gate SSO, resolución de CONFLICTO, chat local) | ✅ con tests |
+| Soporte eCheqs v1 (diseño, extractor, `cartera/` mock, `matcher_echeq`, dedup local, grafo, panel) | ✅ con tests · ⏳ fuente real de cartera (InterAPIs / export) |
 | F7 Servicio Windows · F8 Smoke | ⏳ |
 
 ## Estructura
@@ -27,7 +28,8 @@ empresa y al LLM solo van los campos de un comprobante por caso.
 tesoreria/
 ├── config.py              configuración desde .env
 ├── data/excel_io.py       lectura del Excel + marca en la columna de control
-├── matching/              normalizadores, días hábiles, dedup y matcher (Decimal, determinista)
+├── cartera/               interfaz de cartera de eCheqs + adapters/ (mock; fuente real por definir)
+├── matching/              normalizadores, días hábiles, dedup, matcher y matcher_echeq (Decimal)
 ├── servicedesk/           interfaz del conector + adapters/ (mock; real por confirmar) + motivos.py
 ├── ai_agents/ prompts/    extractor del comprobante (OpenAI con visión / mock de desarrollo)
 ├── graph/                 flujo LangGraph + ciclo de poll (ciclo.py)

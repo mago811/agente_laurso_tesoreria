@@ -199,8 +199,26 @@ def test_chat_responde_con_datos_locales(env, cliente):
 
 def test_chat_formal_sin_voseo(env):
     env.correr()
-    for m in ("resumen", "revisión", "pendientes", "conflictos", "errores", "ticket T-1001", "ciclo", "", "hola"):
+    for m in ("resumen", "revisión", "pendientes", "echeqs", "conflictos", "errores", "ticket T-1001", "ciclo", "", "hola"):
         assert not _VOSEO.search(responder(env.repo, m, {}))
+
+
+def test_panel_y_chat_muestran_echeqs(env, cliente):
+    env.repo.guardar_caso({
+        "thread_id": "T-ECQ-1:0",
+        "ticket_id": "T-ECQ-1",
+        "estado": "CERRADO",
+        "medio_pago": "ECHEQ",
+        "veredicto": "CONFIRMADO",
+        "accion": "APROBAR",
+        "resuelto_por": "agente",
+    })
+    entrar(cliente)
+    assert cliente.get("/api/kpis").json()["echeqs"] == 1
+    caso = next(c for c in cliente.get("/api/casos").json() if c["ticket_id"] == "T-ECQ-1")
+    assert caso["medio_pago"] == "ECHEQ" and caso["medio_texto"] == "eCheq"
+    resp = cliente.post("/chat", json={"mensaje": "¿Cuántos eCheqs hay?"}).json()["respuesta"]
+    assert "T-ECQ-1" in resp
 
 
 # --- Resolución de CONFLICTO ----------------------------------------------------------------------------

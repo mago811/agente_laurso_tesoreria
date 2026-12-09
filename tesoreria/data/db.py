@@ -121,7 +121,9 @@ class Repositorio:
             por_accion = dict(con.execute(
                 "SELECT accion, COUNT(*) FROM casos WHERE estado = 'CERRADO' AND resuelto_por = 'agente' "
                 "AND accion IS NOT NULL GROUP BY accion").fetchall())
-        return {"estado": por_estado, "veredicto": por_veredicto, "accion": por_accion}
+            por_medio = dict(con.execute(
+                "SELECT medio_pago, COUNT(*) FROM casos WHERE medio_pago IS NOT NULL GROUP BY medio_pago").fetchall())
+        return {"estado": por_estado, "veredicto": por_veredicto, "accion": por_accion, "medio": por_medio}
 
     def cerrar_caso(self, ticket_id: str, resuelto_por: str, writeback_ok: bool) -> None:
         with self._con() as con:

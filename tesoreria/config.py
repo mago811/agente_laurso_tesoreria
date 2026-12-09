@@ -40,12 +40,19 @@ class Reglas:
     diferencia_dudoso_pct: Decimal = Decimal("2")
     # El Excel "cubre" el período si tiene movimientos >= fecha_pago + N hábiles. Decisión 2026-12-07: 1 día.
     frescura_dias_habiles: int = 1
+    frescura_echeq_dias_habiles: int = 1
     dias_pendiente_max: int = 5
     confianza_minima: float = 0.7
     # creditos | debitos | ambos — qué signo de movimiento se compara. Default seguro para cobros:
     # nunca confirmar un cobro contra un débito del mismo importe. [ABIERTO] NOTES §12.
     signo: str = "creditos"
     feriados: frozenset[date] = field(default_factory=frozenset)
+
+
+_ESTADOS_RECIBIDO_DEFAULT = frozenset({
+    "EMITIDO-PENDIENTE", "ACTIVO", "ACTIVO-PENDIENTE", "CUSTODIA", "DEPOSITADO", "PAGADO", "ENDOSADO",
+})
+_ESTADOS_INVALIDOS_DEFAULT = frozenset({"REPUDIADO", "ANULADO", "RECHAZADO"})
 
 
 @dataclass(frozen=True)
@@ -79,6 +86,9 @@ class Config:
     portal_url: str = ""
     # CUITs del propio tenant (11 dígitos): nunca prueban la identidad del emisor de un eCheq.
     cuits_propios: frozenset[str] = field(default_factory=frozenset)
+    cartera_kind: str = "mock"
+    cartera_estados_recibido: frozenset[str] = field(default_factory=lambda: _ESTADOS_RECIBIDO_DEFAULT)
+    cartera_estados_invalidos: frozenset[str] = field(default_factory=lambda: _ESTADOS_INVALIDOS_DEFAULT)
 
 
 def _env(nombre: str, default: str = "") -> str:
@@ -110,6 +120,7 @@ def cargar_config() -> Config:
         tolerancia_importe=Decimal(_env("REGLA_TOLERANCIA_IMPORTE", "0.00")),
         diferencia_dudoso_pct=Decimal(_env("REGLA_DIFERENCIA_DUDOSO_PCT", "2")),
         frescura_dias_habiles=int(_env("REGLA_FRESCURA_DIAS_HABILES", "1")),
+        frescura_echeq_dias_habiles=int(_env("REGLA_ECHEQ_FRESCURA_DIAS_HABILES", "1")),
         dias_pendiente_max=int(_env("REGLA_DIAS_PENDIENTE_MAX", "5")),
         confianza_minima=float(_env("REGLA_CONFIANZA_MINIMA", "0.7")),
         signo=_env("REGLA_SIGNO_MOVIMIENTO", "creditos").lower(),
@@ -132,6 +143,9 @@ def cargar_config() -> Config:
         openai_model=_env("OPENAI_MODEL", "gpt-4o"),
         cuentas_propias=_lista(_env("CUENTAS_PROPIAS")),
         cuits_propios=frozenset("".join(ch for ch in v if ch.isdigit()) for v in _lista(_env("CUITS_PROPIOS")) if any(ch.isdigit() for ch in v)),
+        cartera_kind=_env("CARTERA_KIND", "mock").lower(),
+        cartera_estados_recibido=frozenset(v.upper() for v in _lista(_env("CARTERA_ESTADOS_RECIBIDO"))) or _ESTADOS_RECIBIDO_DEFAULT,
+        cartera_estados_invalidos=frozenset(v.upper() for v in _lista(_env("CARTERA_ESTADOS_INVALIDOS"))) or _ESTADOS_INVALIDOS_DEFAULT,
         tenant_nombre=_env("TENANT_NOMBRE", "Garantizar"),
         poll_dias=_env("POLL_DIAS", "mon-fri"),
         poll_horas=_env("POLL_HORAS", "9-18"),

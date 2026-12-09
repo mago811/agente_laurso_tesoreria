@@ -5,6 +5,10 @@ from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
 from enum import Enum
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from cartera.interfaz import EcheqRecibido
 
 
 class MedioPago(str, Enum):
@@ -63,6 +67,8 @@ class ResultadoMatch:
     veredicto: Veredicto
     movimiento: Movimiento | None = None
     candidatos: list[Movimiento] = field(default_factory=list)
+    echeq: EcheqRecibido | None = None
+    candidatos_echeq: list[EcheqRecibido] = field(default_factory=list)
     confirmado_en_ticket: str | None = None
     diferencia: Decimal | None = None
     # ILEGIBLE: campos mínimos ausentes o con confianza baja ("importe", "cbu_cuenta o contraparte").

@@ -14,7 +14,9 @@ from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
 
+from cartera.interfaz import EcheqRecibido
 from matching.modelos import Movimiento
+from matching.normalizar import normalizar_cuit, normalizar_numero_echeq, solo_digitos
 
 log = logging.getLogger(__name__)
 
@@ -174,3 +176,50 @@ class Repositorio:
              date.fromisoformat(f["confirmado_en"][:10]))
             for f in filas
         ]
+
+    # --- Deduplicación de eCheqs (la cartera es solo lectura) ------------------------------------------
+
+    @staticmethod
+    def clave_echeq(numero: str, cuit_emisor: str, importe: Decimal) -> str:
+        num = normalizar_numero_echeq(numero)
+        cuit = normalizar_cuit(cuit_emisor) or solo_digitos(cuit_emisor)
+        return f"{num}|{cuit}|{abs(importe):.2f}"
+
+    def registrar_confirmacion_echeq(self, ticket_id: str, echeq: EcheqRecibido) -> str | None:
+        """Registra la confirmación del eCheq. Devuelve None si quedó imputado a este ticket,
+        o el ticket_id previo si la clave ya pertenecía a otro ticket (candado L13/L14).
+        """
+        clave = self.clave_echeq(echeq.numero, echeq.cuit_emisor, echeq.importe)
+        try:
+            with self._con() as con:
+                con.execute(
+                    "INSERT INTO confirmaciones_echeq (ticket_id, clave, id_echeq, numero, cuit_emisor, importe) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (ticket_id, clave, echeq.id_echeq, echeq.numero, echeq.cuit_emisor, str(abs(echeq.importe))),
+                )
+            return None
+        except sqlite3.IntegrityError:
+            with self._con() as con:
+                por_clave = con.execute(
+                    "SELECT ticket_id FROM confirmaciones_echeq WHERE clave = ?", (clave,)
+                ).fetchone()
+                if por_clave:
+                    previo = por_clave["ticket_id"]
+                    return None if previo == ticket_id else previo
+                por_ticket = con.execute(
+                    "SELECT ticket_id FROM confirmaciones_echeq WHERE ticket_id = ?", (ticket_id,)
+                ).fetchone()
+                if por_ticket:
+                    return None
+            raise
+
+    def confirmaciones_echeq(self) -> dict[str, str]:
+        """Mapa clave_echeq -> ticket_id para dedup rápido en memoria."""
+        with self._con() as con:
+            filas = con.execute("SELECT clave, ticket_id FROM confirmaciones_echeq").fetchall()
+        return {f["clave"]: f["ticket_id"] for f in filas}
+
+    def borrar_confirmacion_echeq(self, ticket_id: str) -> None:
+        """Quita la confirmación de eCheq (CONFLICTO liberado)."""
+        with self._con() as con:
+            con.execute("DELETE FROM confirmaciones_echeq WHERE ticket_id = ?", (ticket_id,))
